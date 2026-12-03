@@ -5,17 +5,22 @@ permissions:
 on:
   workflow_dispatch:
   schedule:
-    - cron: '0 12 1 * *' # runs every first day of every month at 12 PM
+    - cron: '0 12 1 * *' # runs every first day of every month at 12 PM // corre cada primer dia del mes a las 12 PM
       timezone: 'America/Chicago'
 
 jobs:
   test:
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.experimental || false }}
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10","3.11", "3.13", "3.14", "3.15"]
         os: [ubuntu-latest]
+        python-version: ["3.10","3.11", "3.13", "3.14"]
+        include:
+            - os: [ubuntu-latest]
+              python-version: "3.15"
+              experimental: true
 
     steps:
       - uses: actions/checkout@v5
