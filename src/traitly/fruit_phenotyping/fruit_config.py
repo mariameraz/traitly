@@ -432,9 +432,10 @@ def _analyze_single_fruit_morphology(
     else:
         # When no locules, assign NaN defaults
         locule_metrics = {
-            'data':                          [],
-            'filtered_ids':                  [],
-            'count':                         0,
+            'data': [],
+            'filtered_ids': [],
+            'count': 0,
+             f'locules_total_area_{unit_suffix}': np.nan,
             f'locules_mean_area_{unit_suffix}':  np.nan,
             f'locules_std_area_{unit_suffix}':   np.nan,
             'locules_cv_area':               np.nan,
@@ -807,6 +808,7 @@ def _calculate_locule_statistics(
 
     if not locules_data:
         return {
+            f'locules_total_area_{unit_suffix}': np.nan,
             f'locules_mean_area_{unit_suffix}': np.nan,
             f'locules_std_area_{unit_suffix}': np.nan,
             'locules_cv_area': np.nan,
@@ -814,7 +816,6 @@ def _calculate_locule_statistics(
             'locules_std_circularity': np.nan,
             'locules_cv_circularity': np.nan
         }
-
 
     # Reuse areas array for circularity calculation
     areas = np.array([d['area'] for d in locules_data]) # Get ALL the areas for a single fruit
@@ -837,6 +838,7 @@ def _calculate_locule_statistics(
     cv_circ = float(std_circ / mean_circ * 100) if mean_circ > 0 else np.nan
 
     return {
+        f'locules_total_area_{unit_suffix}': float(areas.sum()),
         f'locules_mean_area_{unit_suffix}': mean_area,
         f'locules_std_area_{unit_suffix}': std_area,
         'locules_cv_area': cv_area,
@@ -991,7 +993,7 @@ def _calculate_symmetry_metrics(
     dict of {str : float}
         Dictionary with keys:
 
-        - ``'locules_angular_symmetry'`` – score in [0, 1] from
+        - ``'locules_angular_symmetry'`` – mean angular error in radians from
           :func:`angular_symmetry`, or ``NaN`` if fewer than 2 locules.
         - ``'locules_radial_symmetry'`` – score in [0, 1] from
           :func:`radial_symmetry`, or ``NaN`` if fewer than 2 locules.
@@ -1074,6 +1076,7 @@ def _calculate_derived_metrics(
     inner_area = pericarp_metrics.get(f'internal_cavity_area_{unit_suffix}', 0)
     box_len = fruit_metrics.get(f'fruit_box_length_{unit}', 0)
     box_wid = fruit_metrics.get(f'fruit_box_width_{unit}', 0)
+    locules_total_area = locule_metrics.get(f'locules_total_area_{unit_suffix}', np.nan)
 
     # Calculate derived metrics
     compactness = fruit_area / (box_len * box_wid) if (box_len > 0 and box_wid > 0) else np.nan
@@ -1087,7 +1090,6 @@ def _calculate_derived_metrics(
     # Absolute metrics
     f'outer_pericarp_area_{unit_suffix}': outer_pericarp_area,
     f'internal_flesh_area_{unit_suffix}': internal_pericarp_area,
-    f'locules_total_area_{unit_suffix}': locules_total_area,
 
     # Ratios y percentages
     'outer_pericarp_to_fruit_ratio': outer_pericarp_area / fruit_area if fruit_area > 0 else np.nan,
