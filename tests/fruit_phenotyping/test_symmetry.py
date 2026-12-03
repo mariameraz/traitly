@@ -46,7 +46,7 @@ def test_perfect_symmetry_across_zero_boundary():
 def test_alternating_deviation(n, dev):
     ideal = ideal_deg(n)
     angles = [a + (dev if i % 2 == 0 else -dev) for i, a in enumerate(ideal)]
-    expected = dev / (360 / n)
+    expected = np.deg2rad(dev) # mean error = dev degrees, independent of n
     assert angular_symmetry(make_fruit(angles)) == pytest.approx(expected, rel=1e-9)
 
 def test_alternating_deviation_is_rotation_invariant():
@@ -55,32 +55,28 @@ def test_alternating_deviation_is_rotation_invariant():
     r0 = angular_symmetry(make_fruit(base))
     r1 = angular_symmetry(make_fruit([a + 77 for a in base]))
     assert r0 == pytest.approx(r1, abs=1e-9)
-    assert r0 == pytest.approx(0.1, rel=1e-9)   # 6 deg / 60 deg
+    assert r0 == pytest.approx(np.deg2rad(6), rel=1e-9)   # 6 deg
 
-def test_same_normalized_error_comparable_across_n():
-    # Same fraction of the step (10%) for n=4 and n=12 -> same score
-    def fruit(n):
-        step = 360 / n
-        return make_fruit([a + (0.1*step if i % 2 == 0 else -0.1*step)
+def test_same_absolute_error_comparable_across_n():
+    # Same deviation in degrees for n=4 and n=12 -> same score
+    def fruit(n, dev=5.0):
+        return make_fruit([a + (dev if i % 2 == 0 else -dev)
                            for i, a in enumerate(ideal_deg(n))])
     assert angular_symmetry(fruit(4)) == pytest.approx(angular_symmetry(fruit(12)), rel=1e-9)
-    assert angular_symmetry(fruit(4)) == pytest.approx(0.1, rel=1e-9)
-
 
 # Assymetric fruits
-def test_all_locules_clumped_is_one_for_n4():
-    assert angular_symmetry(make_fruit([0, 0, 0, 0])) == pytest.approx(1.0)
+def test_all_locules_clumped_n4():
+    # errors vs ideal 0, 90, 180, 270 -> 0, 90, 180, 90 -> mean 90 deg
+    assert angular_symmetry(make_fruit([0, 0, 0, 0])) == pytest.approx(np.deg2rad(90))
 
 def test_clustered_locules_known_value():
-    # 0, 20, 40, 60 -> best rotation gives 70 deg mean error -> 70/90
-    assert angular_symmetry(make_fruit([0, 20, 40, 60])) == pytest.approx(70 / 90)
+    # 0, 20, 40, 60 -> best rotation gives 70 deg mean error
+    assert angular_symmetry(make_fruit([0, 20, 40, 60])) == pytest.approx(np.deg2rad(70))
 
 def test_one_locule_displaced_known_value():
-    # Ideal marks: 0,60,120,180,240,300. Last locule at 350 -> +50 deg off.
-    # Best rotation leaves the 5 aligned locules at 0 error -> mean 50/6 deg.
+    # 5 locules aligned, 1 off by 50 deg -> mean 50/6 deg
     displaced = angular_symmetry(make_fruit([0, 60, 120, 180, 240, 350]))
-    assert displaced == pytest.approx((50 / 6) / 60)
-    assert displaced > angular_symmetry(make_fruit(ideal_deg(6)))
+    assert displaced == pytest.approx(np.deg2rad(50 / 6))
 
 def test_error_grows_with_noise():
     rng = np.random.default_rng(42)

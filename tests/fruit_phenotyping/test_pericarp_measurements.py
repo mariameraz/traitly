@@ -85,8 +85,6 @@ def _circle(center, r):
 
 UNITLESS = {
     "outer_pericarp_cv_thickness",
-    "outer_pericarp_relative_thickness_mean",
-    "outer_pericarp_relative_thickness_std",
 }
 
 WITH_UNIT = {
@@ -157,33 +155,33 @@ class TestConcentricCirclesGeometry:
         # testing the std-of-radius definition, not the mean radius).
         assert row["fruit_lobedness_px"] < 0.1 * OUTER_R
 
-    def test_total_locules_area_matches_inner_circle_area(self, concentric_circles_row):
+    def test_locules_total_area_matches_inner_circle_area(self, concentric_circles_row):
         row = concentric_circles_row
         expected_inner_area = np.pi * INNER_R ** 2
-        assert row["total_locules_area_px2"] == pytest.approx(
+        assert row["locules_total_area_px2"] == pytest.approx(
             expected_inner_area, rel=0.03
         )
 
-    def test_total_outer_pericarp_area_matches_ring_area(self, concentric_circles_row):
-        """total_outer_pericarp_area = fruit_area - internal_fruit_area, i.e.
+    def test_outer_pericarp_area_matches_ring_area(self, concentric_circles_row):
+        """outer_pericarp_area = fruit_area - internal_fruit_area, i.e.
         the area of the ring between the outer and inner circle."""
         row = concentric_circles_row
         expected_outer_area = np.pi * OUTER_R ** 2
         expected_inner_area = np.pi * INNER_R ** 2
         expected_ring_area = expected_outer_area - expected_inner_area
 
-        assert row["total_outer_pericarp_area_px2"] == pytest.approx(
+        assert row["outer_pericarp_area_px2"] == pytest.approx(
             expected_ring_area, rel=0.03
         )
 
-    def test_total_internal_pericarp_area_is_near_zero(self, concentric_circles_row):
-        """total_internal_pericarp_area = hull(locules)_area - locules_area.
+    def test_internal_flesh_area_is_near_zero(self, concentric_circles_row):
+        """internal_flesh_area = hull(locules)_area - locules_area.
         Since our single locule (the inner circle) is already convex, its
         convex hull has (almost) the same area as the locule itself, so
         this should collapse to ~0."""
         row = concentric_circles_row
         expected_inner_area = np.pi * INNER_R ** 2
-        assert row["total_internal_pericarp_area_px2"] == pytest.approx(
+        assert row["internal_flesh_area_px2"] == pytest.approx(
             0, abs=0.02 * expected_inner_area
         )
 
