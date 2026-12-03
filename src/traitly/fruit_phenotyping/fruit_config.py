@@ -437,7 +437,6 @@ def _analyze_single_fruit_morphology(
             'count':                         0,
             f'locules_mean_area_{unit_suffix}':  np.nan,
             f'locules_std_area_{unit_suffix}':   np.nan,
-            f'locules_total_area_{unit_suffix}': 0.0,
             'locules_cv_area':               np.nan,
             'locules_mean_circularity':      np.nan,
             'locules_std_circularity':       np.nan,
@@ -796,7 +795,6 @@ def _calculate_locule_statistics(
 
         - ``locules_mean_area_{unit_suffix}``
         - ``locules_std_area_{unit_suffix}``
-        - ``locules_total_area_{unit_suffix}``
         - ``locules_cv_area``
         - ``locules_mean_circularity``
         - ``locules_std_circularity``
@@ -811,7 +809,6 @@ def _calculate_locule_statistics(
         return {
             f'locules_mean_area_{unit_suffix}': np.nan,
             f'locules_std_area_{unit_suffix}': np.nan,
-            f'locules_total_area_{unit_suffix}': 0.0,
             'locules_cv_area': np.nan,
             'locules_mean_circularity': np.nan,
             'locules_std_circularity': np.nan,
@@ -842,7 +839,6 @@ def _calculate_locule_statistics(
     return {
         f'locules_mean_area_{unit_suffix}': mean_area,
         f'locules_std_area_{unit_suffix}': std_area,
-        f'locules_total_area_{unit_suffix}': float(areas.sum()),
         'locules_cv_area': cv_area,
         'locules_mean_circularity': mean_circ,
         'locules_std_circularity': std_circ,
@@ -1076,7 +1072,6 @@ def _calculate_derived_metrics(
     # Reuse fruit, pericarp and locule metrics
     fruit_area = fruit_metrics.get(f'fruit_area_{unit_suffix}', 0)
     inner_area = pericarp_metrics.get(f'total_internal_fruit_area_{unit_suffix}', 0)
-    total_locules_area = locule_metrics.get(f'locules_total_area_{unit_suffix}', 0)
     box_len = fruit_metrics.get(f'fruit_box_length_{unit}', 0)
     box_wid = fruit_metrics.get(f'fruit_box_width_{unit}', 0)
 
