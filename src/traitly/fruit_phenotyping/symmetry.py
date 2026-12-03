@@ -97,8 +97,7 @@ def angular_symmetry(
     Returns
     -------
     float
-        Mean circular angular error at the best-matching rotation,
-        as a fraction of the ideal spacing ``2π / n`` for dimensionless.
+        Mean circular angular error at the best-matching rotation, in radians.
         A value of 0 indicates perfect angular symmetry and larger values indicate less symmetry.
         Returns ``NaN`` if fewer than 2 locules are present.
 
@@ -124,11 +123,7 @@ def angular_symmetry(
     diff = np.abs(d[:, None] - d[None, :])  # rows are candidate rotations and cols are locule angles
     diff = np.minimum(diff, 2*np.pi - diff)  # get circular distance (shortest way around the circle)
 
-    # keep the min distance and normalize the results by steps to make it comparable
-    # between fruits with different n locules
-    diff_norm = diff.mean(axis=1).min() / step
-
-    return diff_norm
+    return diff.mean(axis=1).min()
 
 #################################################################################################
 # Radial locules symmetry
