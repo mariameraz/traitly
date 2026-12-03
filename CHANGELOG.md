@@ -18,7 +18,7 @@
 #### *Breaking:*
 
 - Remove the `skip_label_roi` argument from `setup_label`, since the label ROI is now always detected.
-- Rename the following traits to make them clearer and more intuitive (changes made with help from @Hector-LM):
+- Rename the following traits to make them clearer and more intuitive (changes made with help from [@Hector-LM]):
 
 | Previous name | New name |
 |---|---|
@@ -32,7 +32,7 @@
   - **Important**: the previous output column names no longer exist.
     Scripts that depend on them must be updated.
 
-- Remove the duplicate `locules_total_area` column from `FruitInternalAnalyzer` results: it held the same value as `total_locules_area`. The latter is kept and renamed to `locules_total_area` (see the rename table), so the final name is unchanged for anyone who used the duplicate.
+- Remove the duplicate `locules_total_area` column from `FruitInternalAnalyzer` results: it held the same value as `total_locules_area`. The latter is kept and renamed to `locules_total_area` (see the rename table), so the final name is unchanged for anyone who used the duplicate (reported by [@Hector-LM])
   
 - `angular_symmetry()` now returns the mean angular error in **radians** again, instead of a fraction of the ideal spacing (`2π/n`) introduced in 0.3.0:
   - When analyzing datasets with greater variation in locule number, normalized values were observed to depend on `n`: the ideal spacing shrinks as `n` grows, so angular error that does not scale with it was inflated. Values computed with 0.3.0 are not directly comparable with this version but can be converted with `new_value * (2π / n_locules)`.
@@ -131,8 +131,8 @@ Documentation: [https://traitly.readthedocs.io/en/v0.1.2/](https://traitly.readt
 
 ### Fixed
 
-- Fix verbose output for `edit_mask` in terminal (previously only worked in Jupyter) (reported by @AlvaroGuerrero)
-- Add `IPython` dependency required to open interactive windows with `edit_mask` on CLI (reported by @AlvaroGuerrero)
+- Fix verbose output for `edit_mask` in terminal (previously only worked in Jupyter) (reported by [@AlvaroGuerrero])
+- Add `IPython` dependency required to open interactive windows with `edit_mask` on CLI (reported by [@AlvaroGuerrero])
 - Fix crash in `annotate_all_fruits` when fruits have no detected locules — `get_internal_pericarp_contour` returned `None` and was passed directly to `cv2.drawContours`
 - Fix crash in `detect_color_checker` when `cv2.mcc.CCheckerDetector` is not available
 - Fix SSL certificate error when easyocr tries to download models on first use
@@ -154,13 +154,13 @@ Documentation: [https://traitly.readthedocs.io/en/v0.1.2/](https://traitly.readt
 Documentation: [https://traitly.readthedocs.io/en/v0.1.1/](https://traitly.readthedocs.io/en/v0.1.1/)
 
 ### Fixed
-- Rename `fast_calibration` to `skip_yolo` in JSON example files to match code parameters (reported by @Hector-LM)
+- Rename `fast_calibration` to `skip_yolo` in JSON example files to match code parameters (reported by [@Hector-LM])
 - Shiny App:
 	- Fix broken image example path in main page
 	- Fix sidebar pipeline steps resetting after returning from another tab
 
 ### Changed
-- Standardize `min_fruit_area` default value to 1000 $px^2$ across all classes (reported by @Hector-LM)
+- Standardize `min_fruit_area` default value to 1000 $px^2$ across all classes (reported by [@Hector-LM])
 - Show total session time in seconds or minutes depending on duration in batch analysis reports.
 - Move `convert_pdf` from `utils` to a dedicated `pdf` module:
   - Old import: `from traitly.utils.convert_pdf import pdf_to_img`
@@ -199,3 +199,10 @@ Documentation: [https://traitly.readthedocs.io/en/v0.1.0/](https://traitly.readt
 
 ### Outputs
 - Annotated images, CSV results, session and error reports, and parameter files
+
+
+## Links
+
+### Contributors
+[@Hector-LM]: https://github.com/Hector-LM
+[@AlvaroGuerrero]: https://github.com/AlvaroGuerrero

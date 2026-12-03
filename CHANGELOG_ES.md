@@ -18,7 +18,7 @@
 #### *Cambios que rompen compatibilidad:*
 
 - Se eliminó el argumento `skip_label_roi` de `_setup_label()`, ya que ahora la ROI de la etiqueta siempre es detectada.
-- Se renombraron los siguientes traits para hacerlos más claros e intuitivos (cambio realizado con ayuda de @Hector-LM):
+- Se renombraron los siguientes traits para hacerlos más claros e intuitivos (cambio realizado con ayuda de [@Hector-LM]):
 
 | Nombre anterior | Nombre nuevo |
 |---|---|
@@ -32,7 +32,7 @@
   - **Importante**: los nombres anteriores de las columnas de salida ya no
   existen. Los scripts que dependan de ellos deben actualizarse.
 
-- Se eliminó la columna duplicada `locules_total_area` de los resultados de `FruitInternalAnalyzer`: medía lo mismo que `total_locules_area`. Esta última se conserva y se renombra a `locules_total_area` (ver tabla de renombrados), así que el nombre final no cambia para quien usaba el duplicado.
+- Se eliminó la columna duplicada `locules_total_area` de los resultados de `FruitInternalAnalyzer`: medía lo mismo que `total_locules_area`. Esta última se conserva y se renombra a `locules_total_area` (ver tabla de renombrados), así que el nombre final no cambia para quien usaba el duplicado (reportado por [@Hector-LM])
   
 - `angular_symmetry()` vuelve a devolver el error angular medio en **radianes**, en lugar de una fracción del espaciado ideal (`2π/n`) introducida en 0.3.0:
   - Al analizar conjuntos con mayor variación en el número de lóculos, se observó que los valores normalizados dependían de `n`: el espaciado ideal se reduce al aumentar `n`, así que un error angular que no escala con él quedaba inflado. Los valores calculados con 0.3.0 no son directamente comparables con esta versión pero se pueden convertir con `valor_nuevo * (2π / n_locules)`.
@@ -136,8 +136,8 @@ Documentación: [https://traitly.readthedocs.io/en/v0.2.0/es/](https://traitly.r
 Documentación: [https://traitly.readthedocs.io/en/v0.1.2/es/](https://traitly.readthedocs.io/en/v0.1.2/es/)
 
 ### Correcciones
-- Se corrigió la salida de `edit_mask` en la terminal (antes solo funcionaba en Jupyter) (reportado por @AlvaroGuerrero)
-- Se añadió la dependencia `IPython` para poder abrir ventanas interactivas con `edit_mask` en CLI (reportado por @AlvaroGuerrero)
+- Se corrigió la salida de `edit_mask` en la terminal (antes solo funcionaba en Jupyter) (reportado por [@AlvaroGuerrero])
+- Se añadió la dependencia `IPython` para poder abrir ventanas interactivas con `edit_mask` en CLI (reportado por [@AlvaroGuerrero])
 - Se corrigió un crash en `annotate_all_fruits` cuando los frutos no tienen lóculos detectados
 - Se corrigió un crash en `detect_color_checker` cuando `cv2.mcc.CCheckerDetector` no está disponible
 - Se corrigió un error de certificado SSL cuando easyocr intenta descargar modelos por primera vez
@@ -159,13 +159,13 @@ Documentación: [https://traitly.readthedocs.io/en/v0.1.2/es/](https://traitly.r
 Documentación: [https://traitly.readthedocs.io/en/v0.1.1/es/](https://traitly.readthedocs.io/en/v0.1.1/es/)
 
 ### Correcciones
-- Se renombró `fast_calibration` a `skip_yolo` en los archivos de ejemplo JSON para que coincida con los parámetros del código (reportado por @Hector-LM)
+- Se renombró `fast_calibration` a `skip_yolo` en los archivos de ejemplo JSON para que coincida con los parámetros del código (reportado por [@Hector-LM])
 - Shiny App:
 	- Se corrigió la ruta de imágenes de ejemplo en la documentación de la página principal
 	- Se corrigió el reinicio de los pasos del pipeline en la barra lateral al regresar desde otra pestaña
 
 ### Cambios
-- Se estandarizó el valor predeterminado de `min_fruit_area` a 1000 $px^2$ en todas las clases (reportado por @Hector-LM)
+- Se estandarizó el valor predeterminado de `min_fruit_area` a 1000 $px^2$ en todas las clases (reportado por [@Hector-LM])
 - El tiempo total de sesión ahora se muestra en segundos o minutos según la duración en los reportes de análisis por lote
 - Se movió `convert_pdf` de `utils` a un nuevo módulo `pdf`:
   - Importación anterior: `from traitly.utils.convert_pdf import pdf_to_img`
@@ -203,3 +203,10 @@ Documentación: [https://traitly.readthedocs.io/en/v0.1.0/es/](https://traitly.r
 
 ### Salidas
 - Imágenes anotadas, resultados en CSV, reportes de sesión y errores, y archivos de parámetros
+
+
+## Enlaces
+
+### Contribuidores
+[@Hector-LM]: https://github.com/Hector-LM
+[@AlvaroGuerrero]: https://github.com/AlvaroGuerrero
