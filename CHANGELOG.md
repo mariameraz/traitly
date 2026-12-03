@@ -13,17 +13,33 @@
 - `setup_label` in both `FruitInternalAnalyzer` and `FruitExternalAnalyzer` now always detects the label **ROI** (YOLO model first, `detect_label_box` as fallback), regardless of `detect_label`.
 - Label **text** detection remains optional: with `detect_label=False` neither QR nor OCR runs. With `detect_label=True`, the QR is tried first and OCR (the slowest step) only runs if a ROI was found and the QR returned no text.
 - Encapsulate `setup_calibration` and `setup_label` as private methods (`_setup_calibration`, `_setup_label`) in `FruitInternalAnalyzer` to keep the interface cleaner. They are internal steps that the pipeline runs automatically within `setup_measurements`, so users do not need to call them directly.
-
+- In `_setup_label()`, if the longest side of the image exceeds **1300 px**, the image is now downscaled before running `detect_qr`. This reduces processing time on large images.
 
 #### *Breaking:*
 
 - Remove the `skip_label_roi` argument from `setup_label`, since the label ROI is now always detected.
+- Rename the following traits to make them clearer and more intuitive (changes made with help from @Hector-LM):
 
+| Previous name | New name |
+|---|---|
+| `total_internal_pericarp_area` | `internal_flesh_area` |
+| `total_internal_fruit_area` | `internal_cavity_area` |
+| `total_outer_pericarp_area` | `outer_pericarp_area` |
+| `total_locules_area` | `locules_total_area` |
+| `locules_to_total_internal_ratio` | `locules_to_cavity_ratio` |
+| `internal_pericarp_to_fruit_ratio` | `internal_flesh_to_fruit_ratio` |
+
+  - **Important**: the previous output column names no longer exist.
+    Scripts that depend on them must be updated.
+
+- Remove the duplicate `locules_total_area` column from `FruitInternalAnalyzer` results: it held the same value as `total_locules_area`. The latter is kept and renamed to `locules_total_area` (see the rename table), so the final name is unchanged for anyone who used the duplicate.
+  
+- `angular_symmetry()` now returns the mean angular error in **radians** again, instead of a fraction of the ideal spacing (`2π/n`) introduced in 0.3.0:
+  - When analyzing datasets with greater variation in locule number, normalized values were observed to depend on `n`: the ideal spacing shrinks as `n` grows, so angular error that does not scale with it was inflated. Values computed with 0.3.0 are not directly comparable with this version but can be converted with `new_value * (2π / n_locules)`.
 
 ### Added
 
-- New traits `outer_pericarp_relative_thickness_mean` and `outer_pericarp_relative_thickness_std`: pericarp thickness divided by the mean outer radius of the fruit, computed on the same rays. They are unitless, so they are independent of `px_per_cm` and comparable across fruits of different sizes.
-- Included `gray` color in the preset background colors for Internal/External and Backgroud Helper tabs.
+- In the app, include `gray` color in the preset background colors for Internal/External and Backgroud Helper tabs.
 
 
 ## v0.3.0 - 2026-10-25
@@ -34,7 +50,7 @@ Documentation: [https://traitly.readthedocs.io/en/v0.3.0/](https://traitly.readt
 
 - `detect_qr()` now runs internally the WeChat QR detector without the bundled Caffe models. Only its traditional detector is used (no CNN detector), with bicubic resizing instead of the super-resolution model. This avoids model format incompatibilities between OpenCV 5.x (ONNX) and earlier versions (Caffe) (more details: [opencv#29712](https://github.com/opencv/opencv/issues/29712#issuecomment-6406219990)). The traditional detector is sufficient for controlled images of fruits most of the time. The fallback to `cv2.QRCodeDetector` and then to `detectAndDecodeCurved` is unchanged.
 
-- Removed the `min_aspect_ratio` and `max_aspect_ratio` thresholds from `find_fruits`, and the aspect ratio filter that `detect_fruits` applied internally, to prevent very oval contours from being discarded.
+- Remove the `min_aspect_ratio` and `max_aspect_ratio` thresholds from `find_fruits`, and the aspect ratio filter that `detect_fruits` applied internally, to prevent very oval contours from being discarded.
 
 - Optimize `angular_symmetry()`, replacing the Hungarian algorithm and the 500 sampled rotations per fruit with an exact search that derives the candidate rotations from the `n` locule deviations. The new method is faster and returns the exact minimum. Expressed on the same scale, results are very similar to those of the previous method, with differences below 0.001.
 

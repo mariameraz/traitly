@@ -443,7 +443,7 @@ def _analyze_single_fruit_morphology(
             'locules_cv_circularity':        np.nan,
         }
         pericarp_metrics = {
-            f'total_internal_fruit_area_{unit_suffix}': np.nan,
+            f'internal_cavity_area_{unit_suffix}': np.nan,
         }
         symmetry_metrics = {
             'locules_angular_symmetry': np.nan,
@@ -914,7 +914,7 @@ def _calculate_pericarp_metrics(
     Returns
     -------
     dict of {str : float}
-        Dictionary with ``total_internal_fruit_area_{unit_suffix}`` and
+        Dictionary with ``internal_cavity_area_{unit_suffix}`` and
         radial thickness statistics from
         :func:`calculate_pericarp_thickness_radial`, all keyed by the
         active unit suffix.
@@ -959,7 +959,7 @@ def _calculate_pericarp_metrics(
     unit_suffix = 'cm2' if unit == 'cm' else 'px2'
 
     return {
-       f'total_internal_fruit_area_{unit_suffix}': inner_area,
+       f'internal_cavity_area_{unit_suffix}': inner_area,
         **thickness_filtered
     }
 
@@ -1050,13 +1050,13 @@ def _calculate_derived_metrics(
         Derived metrics including:
 
         - ``'fruit_compactness'`` – fruit area divided by bounding box area.
-        - ``total_outer_pericarp_area_{unit_suffix}``
-        - ``total_internal_pericarp_area_{unit_suffix}``
-        - ``total_locules_area_{unit_suffix}``
+        - ``outer_pericarp_area_{unit_suffix}``
+        - ``internal_flesh_area_{unit_suffix}``
+        - ``locules_total_area_{unit_suffix}``
         - ``'outer_pericarp_to_fruit_ratio'``
-        - ``'internal_pericarp_to_fruit_ratio'``
+        - ``'internal_flesh_to_fruit_ratio'``
         - ``'locules_to_fruit_ratio'``
-        - ``'locules_to_total_internal_ratio'``
+        - ``'locules_to_cavity_ratio'``
         - ``'internal_pericarp_to_total_internal_ratio'``
 
     Warnings
@@ -1071,7 +1071,7 @@ def _calculate_derived_metrics(
 
     # Reuse fruit, pericarp and locule metrics
     fruit_area = fruit_metrics.get(f'fruit_area_{unit_suffix}', 0)
-    inner_area = pericarp_metrics.get(f'total_internal_fruit_area_{unit_suffix}', 0)
+    inner_area = pericarp_metrics.get(f'internal_cavity_area_{unit_suffix}', 0)
     box_len = fruit_metrics.get(f'fruit_box_length_{unit}', 0)
     box_wid = fruit_metrics.get(f'fruit_box_width_{unit}', 0)
 
@@ -1079,21 +1079,21 @@ def _calculate_derived_metrics(
     compactness = fruit_area / (box_len * box_wid) if (box_len > 0 and box_wid > 0) else np.nan
 
     outer_pericarp_area = fruit_area - inner_area
-    internal_pericarp_area = inner_area - total_locules_area
+    internal_pericarp_area = inner_area - locules_total_area
 
     result = {
     'fruit_compactness': compactness,
 
     # Absolute metrics
-    f'total_outer_pericarp_area_{unit_suffix}': outer_pericarp_area,
-    f'total_internal_pericarp_area_{unit_suffix}': internal_pericarp_area,
-    f'total_locules_area_{unit_suffix}': total_locules_area,
+    f'outer_pericarp_area_{unit_suffix}': outer_pericarp_area,
+    f'internal_flesh_area_{unit_suffix}': internal_pericarp_area,
+    f'locules_total_area_{unit_suffix}': locules_total_area,
 
     # Ratios y percentages
     'outer_pericarp_to_fruit_ratio': outer_pericarp_area / fruit_area if fruit_area > 0 else np.nan,
-    'internal_pericarp_to_fruit_ratio': internal_pericarp_area / fruit_area if fruit_area > 0 else np.nan,
-    'locules_to_fruit_ratio': total_locules_area / fruit_area if fruit_area > 0 else np.nan,
-    'locules_to_total_internal_ratio': total_locules_area / inner_area if inner_area > 0 else np.nan,
+    'internal_flesh_to_fruit_ratio': internal_pericarp_area / fruit_area if fruit_area > 0 else np.nan,
+    'locules_to_fruit_ratio': locules_total_area / fruit_area if fruit_area > 0 else np.nan,
+    'locules_to_cavity_ratio': locules_total_area / inner_area if inner_area > 0 else np.nan,
     'internal_pericarp_to_total_internal_ratio': internal_pericarp_area / inner_area if inner_area > 0 else np.nan
 
     }

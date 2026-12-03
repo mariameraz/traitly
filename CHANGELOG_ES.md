@@ -13,17 +13,33 @@
 - Ahora `setup_label` siempre detecta la **ROI** de la etiqueta en `FruitInternalAnalyzer` y `FruitExternalAnalyzer` sin importar `detect_label` (usa primero el modelo de YOLO, y `detect_label_box` como fallback).
 - La detección del **texto** de la etiqueta aún es opcional: si `detect_label=False`, no se ejecuta ni la detección QR ni OCR. Con `detect_label=True`, primero se busca el QR, y despues OCR (método más lento) solo si previamente se detectó el ROI de la etiqueta y no se encontró un QR en la imagen.
 - Se encapsulan `setup_calibration` y `setup_label` como métodos privados (`_setup_calibration`, `_setup_label`) en `FruitInternalAnalyzer` para mantener la interfaz mas limpia. Son pasos internos que el pipeline ejecuta automáticamente en `setup_measurements`, por lo que el usuario no necesita llamarlos directamente.
-
+- En `_setup_label()`, si el lado mayor de la imagen supera los **1300 px**, la imagen se reduce de tamaño antes de ejecutar `detect_qr`. Esto disminuye el tiempo de procesamiento en imágenes grandes.
+  
 #### *Cambios que rompen compatibilidad:*
 
 - Se eliminó el argumento `skip_label_roi` de `_setup_label()`, ya que ahora la ROI de la etiqueta siempre es detectada.
+- Se renombraron los siguientes traits para hacerlos más claros e intuitivos (cambio realizado con ayuda de @Hector-LM):
 
+| Nombre anterior | Nombre nuevo |
+|---|---|
+| `total_internal_pericarp_area` | `internal_flesh_area` |
+| `total_internal_fruit_area` | `internal_cavity_area` |
+| `total_outer_pericarp_area` | `outer_pericarp_area` |
+| `total_locules_area` | `locules_total_area` |
+| `locules_to_total_internal_ratio` | `locules_to_cavity_ratio` |
+| `internal_pericarp_to_fruit_ratio` | `internal_flesh_to_fruit_ratio` |
 
+  - **Importante**: los nombres anteriores de las columnas de salida ya no
+  existen. Los scripts que dependan de ellos deben actualizarse.
+
+- Se eliminó la columna duplicada `locules_total_area` de los resultados de `FruitInternalAnalyzer`: medía lo mismo que `total_locules_area`. Esta última se conserva y se renombra a `locules_total_area` (ver tabla de renombrados), así que el nombre final no cambia para quien usaba el duplicado.
+  
+- `angular_symmetry()` vuelve a devolver el error angular medio en **radianes**, en lugar de una fracción del espaciado ideal (`2π/n`) introducida en 0.3.0:
+  - Al analizar conjuntos con mayor variación en el número de lóculos, se observó que los valores normalizados dependían de `n`: el espaciado ideal se reduce al aumentar `n`, así que un error angular que no escala con él quedaba inflado. Los valores calculados con 0.3.0 no son directamente comparables con esta versión pero se pueden convertir con `valor_nuevo * (2π / n_locules)`.
+  
 ### Nuevo
 
-- Nuevos traits: `outer_pericarp_relative_thickness_mean` y `outer_pericarp_relative_thickness_std`: el grosor del pericarpio entre la media del radio del fruto para cada rayo. Ya que es un radio, es independienbte de `px_per_cm` y comparable entre frutos de diferente tamaño.
-- En la app, se añadió el color de fondo predeterminado `gray`, para las secciones de segmentación de fondo.
-- Se añadió `gray` a los colores predeterminados en las pestañas de Internal/External y Background Helper.
+- En la app, se añadió `gray` a los colores predeterminados en las pestañas de Internal/External y Background Helper.
 
 
 ## v0.3.0 - 2026-10-25

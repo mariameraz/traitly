@@ -1648,7 +1648,7 @@ class FruitInternalAnalyzer:
                 "fruit_lobedness",
             ],
             # External pericarp
-            ["total_outer_pericarp_area"],
+            ["outer_pericarp_area"],
             # Internal pericarp
             [
                 "outer_pericarp_mean_thickness",
@@ -1658,9 +1658,9 @@ class FruitInternalAnalyzer:
             ],
             # Internal areas
             [
-                "total_internal_fruit_area",
-                "total_internal_pericarp_area",
-                "total_locules_area",
+                "internal_cavity_area",
+                "internal_flesh_area",
+                "locules_total_area",
             ],
             # Locules
             [
@@ -1675,7 +1675,7 @@ class FruitInternalAnalyzer:
                 "locules_radial_symmetry",
             ],
             # Ratios
-            ["outer_pericarp_to", "internal_pericarp_to", "locules_to"],
+            ["outer_pericarp_to", "internal_flesh_to", "locules_to"],
         ]
 
         cols = self.results.morphology_results.columns.tolist()

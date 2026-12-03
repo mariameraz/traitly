@@ -49,7 +49,7 @@ Los nombres de columna que incluyen un sufijo de unidad de medición (p. ej. `fr
 
 | Columna | Descripción | Interna | Externa |
 |---------|-------------|:-------:|:-------:|
-| `total_outer_pericarp_area_cm2` / `total_outer_pericarp_area_px2` | Área total de la región del pericarpio externo (`área total del fruto` – `área interna del fruto`) | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
+| `outer_pericarp_area_cm2` / `outer_pericarp_area_px2` | Área total de la región del pericarpio externo (`área total del fruto` – `área interna del fruto`) | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
 | `outer_pericarp_mean_thickness_cm` / `outer_pericarp_mean_thickness_px` | Grosor promedio de la pared del pericarpio, estimado como la distancia desde el contorno externo del fruto hasta el límite de la cavidad interna a lo largo de rayos radiales emitidos desde el centroide del fruto | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
 | `outer_pericarp_std_thickness_cm` / `outer_pericarp_std_thickness_px` | Desviación estándar del grosor del pericarpio entre todos los rayos (indica qué tan uniforme es la pared) | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
 | `outer_pericarp_cv_thickness` | Coeficiente de variación del grosor del pericarpio (%) (permite comparar la uniformidad de la pared entre frutos de distintos tamaños) | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
@@ -58,9 +58,9 @@ Los nombres de columna que incluyen un sufijo de unidad de medición (p. ej. `fr
 
 | Columna | Descripción | Interna | Externa |
 |---------|-------------|:-------:|:-------:|
-| `total_internal_fruit_area_cm2` / `total_internal_fruit_area_px2` | Área interna total del fruto (`pericarpio interno` + `lóculos`) | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
-| `total_internal_pericarp_area_cm2` / `total_internal_pericarp_area_px2` | Área del tejido del pericarpio interno (`área interna del fruto` – `área de lóculos`) (refleja el tamaño del tejido alrededor de los lóculos) | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
-| `total_locules_area_cm2` / `total_locules_area_px2` | Área total de todos los lóculos detectados | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
+| `internal_cavity_area_cm2` / `internal_cavity_area_px2` | Área interna total del fruto (`pericarpio interno` + `lóculos`) | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
+| `internal_flesh_area_cm2` / `internal_flesh_area_px2` | Área del tejido del pericarpio interno (`área interna del fruto` – `área de lóculos`) (refleja el tamaño del tejido alrededor de los lóculos) | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
+| `locules_total_area_cm2` / `locules_total_area_px2` | Área total de todos los lóculos detectados | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
 
 ### Lóculos
 
@@ -82,10 +82,10 @@ Todos los radios entre areas de tejidos son adimensionales, por lo que permiten 
 | Columna | Numerador | Denominador | Interna | Externa |
 |---------|-----------|-------------|:-------:|:-------:|
 | `outer_pericarp_to_fruit_ratio` | Área del pericarpio externo | Área total del fruto | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
-| `internal_pericarp_to_fruit_ratio` | Área del pericarpio interno | Área total del fruto | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
+| `internal_flesh_to_fruit_ratio` | Área del pericarpio interno | Área total del fruto | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
 | `locules_to_fruit_ratio` | Área total de lóculos | Área total del fruto | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
-| `locules_to_total_internal_ratio` | Área total de lóculos | Área interna total del fruto | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
-| `internal_pericarp_to_total_internal_ratio` | Área del pericarpio interno | Área interna total del fruto | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
+| `locules_to_cavity_ratio` | Área total de lóculos | Área interna total del fruto | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
+| `internal_flesh_to_total_internal_ratio` | Área del pericarpio interno | Área interna total del fruto | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
 
 ---
 
@@ -203,7 +203,7 @@ Las siguientes imágenes ilustran cómo Traitly segmenta cada región de los tej
 
 Las máscaras binarias muestran exactamente qué píxeles se incluyen por tejido. Los paneles grises indican tejidos que no se seleccionaron para el análisis de color debido a su redundancia. Estas máscaras corresponden a las regiones segmentadas tanto en `analyze_morphology()` como en `analyze_color()`: `total_pericarp`, `outer_pericarp`, `internal_pericarp` y `locules`.
 
-En `analyze_morphology()`, `total_internal_fruit` se refiere al área combinada de `internal_pericarp` + `locules`, y `total_fruit_area` se refiere a `total_pericarp` + `locules`.
+En `analyze_morphology()`, `internal_cavity` se refiere al área combinada de `internal_pericarp` + `locules`, y `total_fruit_area` se refiere a `total_pericarp` + `locules`.
 
 <figure style="text-align: center; margin: 0 auto;">
   <img src="../../../../assets/images/tissue_masks.png" alt="Máscaras binarias por región de tejido"

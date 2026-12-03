@@ -49,7 +49,7 @@ Column names that include a unit suffix (e.g. `fruit_area_cm2`) will reflect the
 
 | Column | Description | Internal | External |
 |--------|-------------|:--------:|:--------:|
-| `total_outer_pericarp_area_cm2` / `total_outer_pericarp_area_px2` | Total area of the outer pericarp region (`total fruit area` – `internal fruit area`) | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
+| `outer_pericarp_area_cm2` / `outer_pericarp_area_px2` | Total area of the outer pericarp region (`total fruit area` – `internal fruit area`) | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
 | `outer_pericarp_mean_thickness_cm` / `outer_pericarp_mean_thickness_px` | Mean pericarp wall thickness, estimated as the distance from the outer fruit contour to the internal cavity boundary along radial rays cast from the fruit centroid | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
 | `outer_pericarp_std_thickness_cm` / `outer_pericarp_std_thickness_px` | Standard deviation of pericarp thickness across all rays (indicates how uniform the wall is) | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
 | `outer_pericarp_cv_thickness` | Coefficient of variation of pericarp thickness (%) (allows comparing wall uniformity across fruits regardless of their size) | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
@@ -58,9 +58,9 @@ Column names that include a unit suffix (e.g. `fruit_area_cm2`) will reflect the
 
 | Column | Description | Internal | External |
 |--------|-------------|:--------:|:--------:|
-| `total_internal_fruit_area_cm2` / `total_internal_fruit_area_px2` | Total internal fruit area (`internal pericarp` + `locules`) | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
+| `internal_cavity_area_cm2` / `internal_cavity_area_px2` | Total internal fruit area (`internal pericarp` + `locules`) | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
 | `total_internal_pericarp_area_cm2` / `total_internal_pericarp_area_px2` | Area of the internal pericarp tissue (`internal fruit area` – `locule area`) (reflects the size of the tissue surrounding the locules) | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
-| `total_locules_area_cm2` / `total_locules_area_px2` | Total area of all detected locules | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
+| `locules_total_area_cm2` / `locules_total_area_px2` | Total area of all detected locules | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
 
 ### Locules
 
@@ -82,10 +82,10 @@ All tissue area ratios are unitless, allowing comparison across fruits of differ
 | Column | Numerator | Denominator | Internal | External |
 |--------|-----------|-------------|:--------:|:--------:|
 | `outer_pericarp_to_fruit_ratio` | Outer pericarp area | Total fruit area | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
-| `internal_pericarp_to_fruit_ratio` | Internal pericarp area | Total fruit area | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
+| `internal_flesh_to_fruit_ratio` | Internal pericarp area | Total fruit area | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
 | `locules_to_fruit_ratio` | Total locule area | Total fruit area | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
-| `locules_to_total_internal_ratio` | Total locule area | Total internal fruit area | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
-| `internal_pericarp_to_total_internal_ratio` | Internal pericarp area | Total internal fruit area | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
+| `locules_to_cavity_ratio` | Total locule area | Total internal fruit area | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
+| `internal_flesh_to_total_internal_ratio` | Internal pericarp area | Total internal fruit area | :fontawesome-solid-check:{ .icon-green } | :fontawesome-solid-minus:{ .icon-red } |
 
 ---
 
