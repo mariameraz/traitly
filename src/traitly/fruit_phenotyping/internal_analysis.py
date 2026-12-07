@@ -34,6 +34,11 @@ import pandas as pd
 # ============================================================================
 # INTERNAL IMPORTS
 # ============================================================================
+from traitly.fruit_phenotyping._analyzer.base import _BaseFruitAnalyzer
+
+from traitly.fruit_phenotyping._analyzer.label import detect_label_info
+from traitly.fruit_phenotyping._analyzer.scale import calibrate_scale
+
 from traitly.fruit_phenotyping.mask import (
     apply_contrast,
     create_mask,
@@ -46,18 +51,10 @@ from traitly.fruit_phenotyping.mask import (
 
 from traitly.fruit_phenotyping.processing import annotate_all_fruits, get_internal_pericarp_contour
 
-from traitly.utils.basic_functions import detect_img_name, load_img
 
 from traitly.utils.manage_params import _get_params, _clean_params
 
-from traitly.utils.calibration import px_cm_density
 
-from traitly.utils.label import (
-    detect_label_box,
-    detect_label_box_yolo,
-    detect_label_text,
-    detect_qr,
-)
 
 from traitly.utils.batch import (
     _setup_batch,
@@ -146,7 +143,7 @@ def _process_internal_image_worker(
 # Initializig class
 ##########################################################################################
 
-class FruitInternalAnalyzer:
+class FruitInternalAnalyzer(_BaseFruitAnalyzer):
     """
     Core analyzer for fruit morphology and color from segmented images.
 
@@ -177,383 +174,24 @@ class FruitInternalAnalyzer:
             :exc:`FileNotFoundError` if the path does not exist.
         """
 
-        # Get absolute path
-        self.input_path = os.path.abspath(path)
-        ## Verify path exists
-        _validate_path_exists(self.input_path)
-
-        ## Class attributes:
-        # load_img
-        self._is_directory = os.path.isdir(os.path.dirname(path))
-        self.img = None
-        self.img_name = None
-        self._img_copy = None
-        self.img_shape = None
-        self._img_hsv = None
+        super().__init__(path)
 
         # setup_measurements
-        self._ref_roi = None
         self.px_per_cm = None
-        self._label_roi = None
         self.label_text = None
 
         # create_mask
-        self.mask_fruit = None
-        self.mask_locules = None
         self.l_transformed = None
-
-        # detect fruits
-        self.contours = None
-        self.fruit_locule_map = None
 
         # analyze fruits
         self.results = None
-        self._dilation_factor = None
+        self._img_copy = None
 
         # detect_color_checker
         self._color_charts = None
-        self._checker_coords = None
 
-        # save metadata
-        self._parameters = FruitAnalyzerParameters()
-        self._is_metadata_saved = True
+        # analyze_morphology / analyze_color
         self._is_morphology_results = None
-
-    ##########################################################################################
-    ## Load and display an image
-    ##########################################################################################
-    def load_image(
-        self,
-        plot: bool = True,
-        plot_size: Tuple[int, int] = (5, 5),
-        show_axis: bool = False,
-        x: Optional[int] = None,
-        y: Optional[int] = None,
-        w: Optional[int] = None,
-        h: Optional[int] = None,
-    ) -> None:
-        """
-        Load the image from :attr:`img_path` and prepare internal representations.
-        Delegates to :func:`~traitly.utils.basic_functions.load_img` and
-        populates :attr:`img`, :attr:`img_copy`, :attr:`img_rgb`,
-        :attr:`img_hsv`, :attr:`img_shape`, and :attr:`img_name`.
-
-        Parameters
-        ----------
-        plot : bool, optional
-            If True, display the loaded image. Default is True.
-        plot_size : tuple of int, optional
-            Figure size ``(width, height)`` for the plot. Default is (5, 5).
-        show_axis : bool, optional
-            If True, display axis ticks and labels on the plot. Default is False.
-        x : int, optional
-            Left pixel coordinate of the crop region.
-        y : int, optional
-            Top pixel coordinate of the crop region.
-        w : int, optional
-            Width of the crop region in pixels.
-        h : int, optional
-            Height of the crop region in pixels.
-
-        Raises
-        ------
-        ValueError
-            If no image path was set, the file extension is unsupported, or
-            the image failed to load.
-        """
-
-        if self.input_path is None:
-            raise ValueError(
-                "No image loaded."
-                "Run FruitInternalAnalyzer('path/to/your/image.jpg') first."
-            )
-
-        # Check image format
-        path = Path(self.input_path)
-        _validate_img_suffix(path)
-
-        # Load image
-        self.img = load_img(
-            self.input_path,
-            plot=plot,
-            plot_size=plot_size,
-            show_axis=show_axis,
-            x=x,
-            y=y,
-            w=w,
-            h=h,
-        )
-
-        # Check image loaded successfully
-        _validate_color_image(self.img)
-
-        # Save some image attributes
-        self.img_shape = self.img.shape[:2] # Image shape
-        self._img_hsv = cv2.cvtColor(self.img, cv2.COLOR_BGR2HSV) # HSV Image
-        self.img_name = detect_img_name(self.input_path) # Image name
-
-        self._parameters.input_params = {"input_path": self.input_path} # Save used parameters
-
-        return None
-
-    ##########################################################################################
-    ## Detect label text and ROI
-    ##########################################################################################
-    def _detect_label_roi(self) -> None:
-        """Detect the label ROI: YOLO model first, classical detector as fallback."""
-        roi = detect_label_box_yolo(img=self.img, plot=False, conf=0.4)
-        if not roi:
-            roi = detect_label_box(img=self.img, verbose=False, plot=False)
-        self._label_roi = roi if roi else None
-
-    def _setup_label(
-        self,
-        verbose: bool = True,
-        detect_label: bool = False,
-        language_label: List[str] = ["es", "en"],
-        blur_label: Tuple[int, int] = (11, 11),
-        gpu: bool = True,
-        skip_qr: bool = False,
-    ) -> None:
-        """
-        Detect the label ROI and, optionally, the label text.
-
-        The label ROI is always detected (YOLO model first, classical
-        detector as fallback), since later steps need it to exclude the
-        label from fruit detection. Text detection is optional and only
-        runs when ``detect_label=True``:
-
-        1. QR code via :func:`~traitly.utils.basic_functions.detect_qr`
-            (skipped if ``skip_qr=True``).
-        2. OCR via :func:`~traitly.utils.basic_functions.detect_label_text`
-            only if a ROI was found and the QR gave no text. OCR is the slow
-            step, so it is never run unless requested.
-
-        Populates :attr:`label_text` and :attr:`_label_roi`.
-
-        Parameters
-        ----------
-        verbose : bool, optional
-            If True, print detection results. Default is True.
-        detect_label : bool, optional
-            If True, also detect the label text (QR, then OCR). If False,
-            only the ROI is detected. Default is False.
-        language_label : list of str, optional
-            OCR language codes. Default is ``["es", "en"]``.
-        blur_label : tuple of int, optional
-            Gaussian blur kernel size applied before OCR. Default is
-            ``(11, 11)``.
-        gpu : bool, optional
-            If True, use GPU acceleration for OCR. Default is True.
-        skip_qr : bool, optional
-            If True, skip QR code detection. Default is False.
-        """
-        if verbose:
-            print("\n" + "=" * 55)
-            print("★ LABEL DETECTION:")
-            print("=" * 55)
-
-        # 1. ROI: always detected, once
-        self._detect_label_roi()
-        if verbose:
-            print(f"> Label ROI: {'detected' if self._label_roi else 'not found'}")
-
-        # 2. Text is optional
-        if not detect_label:
-            self.label_text = "No detected"
-            if verbose:
-                print("> Label text detection: SKIPPED (detect_label=False)")
-            return None
-
-        # Reuse text that was already detected
-        if self.label_text and self.label_text != "No detected":
-            if verbose:
-                print(f"> Label text: {self.label_text}")
-            return None
-
-        # 3. First option: QR (fast)
-        if not skip_qr:
-            qr_start = time.perf_counter()
-            max_side = 1300
-
-            def _downscale(img: np.ndarray, w: int, h: int):
-                if max(h,w) <= max_side:
-                    return img
-                scale = max_side / max(h,w)
-                return cv2.resize(img, None, fx = scale, fy = scale, interpolation = cv2.INTER_AREA)
-
-            self.label_text =None
-
-            H, W = self.img.shape[:2]
-
-            # 3.1 Look inside each label roi first
-            if self._label_roi:
-                for box in self._label_roi:
-                    x1 = max(0, int(box["x"]))
-                    y1 = max(0, int(box["y"]))
-                    x2 = min(W, int(box["x"] + box["width"]))
-                    y2 = min(H, int(box["y"] + box["height"]))
-
-                    if x2 <= x1 or y2 <= y1:
-                        continue
-
-                    self.label_text = detect_qr(img = _downscale(self.img[y1:y2, x1:x2], w = W, h = H))
-                    if self.label_text:
-                        break
-
-            # 3.2 Fallback: if QR is not detected there or self._label_roi is None (no label included/detected):
-            if not self.label_text:
-                self.label_text = detect_qr(img = _downscale(self.img, w = W, h = H))
-
-            if verbose and self.label_text:
-                print(f"> QR Code detected: {self.label_text} ({time.perf_counter() - qr_start:.2f}s)")
-        elif verbose:
-            print("> QR detection: SKIPPED")
-
-        # 4. Second option: OCR (slow) -> only if there is a ROI and the QR gave no text to avoid analyzing the whole image
-        if self._label_roi and not self.label_text:
-            ocr_start = time.perf_counter()
-            old_stdout = sys.stdout
-            sys.stdout = StringIO()
-            try:
-                self.label_text = detect_label_text(
-                    img=self.img,
-                    label_roi=self._label_roi,
-                    language=language_label,
-                    blur_label=blur_label,
-                    verbose=False,
-                    gpu=gpu,
-                )
-            finally:
-                sys.stdout = old_stdout
-            if verbose and self.label_text:
-                print(f"> Label text detected: {self.label_text}   (OCR: {time.perf_counter() - ocr_start:.2f}s)")
-
-        # 5. Final fallback
-        if not self.label_text:
-            self.label_text = "No detected"
-            if verbose:
-                print("> No label text detected.")
-
-    ##########################################################################################
-    ## Detect size reference
-    ##########################################################################################
-
-    def _setup_calibration(
-        self,
-        verbose: bool = True,
-        confidence: float = 0.6,
-        font_size: int = 3,
-        width_cm: Optional[float] = None,
-        length_cm: Optional[float] = None,
-        diameter_cm: Optional[float] = None,
-        skip_yolo: bool = False,
-    ) -> None:
-        """
-        Detect the size reference and calculate the pixel-to-centimetre factor.
-
-        When ``skip_yolo=True`` and both ``width_cm`` and ``length_cm``
-        are provided, the scale is derived geometrically without YOLO detection.
-        Otherwise, delegates to
-        :func:`~traitly.utils.basic_functions.px_cm_density` for automatic
-        reference detection.
-
-        Populates :attr:`px_per_cm` and :attr:`ref_roi`.
-
-        Parameters
-        ----------
-        verbose : bool, optional
-            If True, print calibration results and warnings. Default is True.
-        confidence : float, optional
-            Minimum detection confidence forwarded to
-            :func:`~traitly.utils.basic_functions.px_cm_density`. Default is
-            0.6.
-        font_size : int, optional
-            Font size for annotations drawn on the image by
-            :func:`~traitly.utils.basic_functions.px_cm_density`. Default is 3.
-        width_cm : float or None, optional
-            Known physical width of the reference object in centimetres.
-            Used in both fast and standard calibration modes. Default is None.
-        length_cm : float or None, optional
-            Known physical length of the reference object in centimetres.
-            Required for fast calibration. Default is None.
-        diameter_cm : float or None, optional
-            Known diameter of the reference object. Defaults to 2.5 cm if
-            not provided. Default is None.
-        skip_yolo : bool, optional
-            If True and ``width_cm`` and ``length_cm`` are set, skip YOLO
-            detection and calculate scale using phyisical data; else, if
-            ``width_cm`` and ``length_cm`` are None, return pixel measurements.
-            Default is False.
-        """
-
-        h, w, _ = self.img.shape
-
-        if verbose:
-            print("\n" + "=" * 55)
-            print("★ REFERENCE SIZE:")
-            print("=" * 55)
-
-        # Default diameter
-        using_default_diameter = False
-        if diameter_cm is None:
-            diameter_cm = 2.5
-            using_default_diameter = True
-
-        # create an image copy to work with
-        self._img_copy = self.img.copy()
-
-        if (width_cm is not None) != (length_cm is not None):
-            raise ValueError("Error: both width_cm and length_cm are required")
-
-        if width_cm and length_cm:
-            self.px_per_cm = np.sqrt((w * h) / (width_cm * length_cm))
-            self._ref_roi = None
-            if verbose:
-                print("> Size reference detection: SKIPPED (skip_yolo=True).")
-        else:
-            # No calibration available: measurements will be in pixels
-            self.px_per_cm = None
-            self._ref_roi = None
-            if skip_yolo:
-                if verbose:
-                    print("> Size reference detection: SKIPPED (skip_yolo=True).")
-            else:
-                self.px_per_cm, self._img_copy, self._ref_roi = px_cm_density(
-                    self._img_copy,
-                    confidence_threshold=confidence,
-                    plot=False,
-                    font_size=font_size,
-                    verbose=verbose,
-                    width_cm=width_cm,
-                    length_cm=length_cm,
-                    diameter_cm=diameter_cm,
-                )
-
-        if self._ref_roi is not None:
-            if verbose and using_default_diameter:
-                print("\nNote: Default reference diameter (2.5 cm) applied.")
-                print("        Specify diameter_cm to override this value.")
-        else:
-            if width_cm is not None and length_cm is not None:
-                if verbose:
-                    print("\n> Using provided physical dimensions:")
-                    print(f"    - width_cm:  {width_cm} cm")
-                    print(f"    - length_cm: {length_cm} cm")
-                    print(
-                        f"\n        . ݁₊ ⊹ . ݁ ⟡ ݁ px/cm density: {self.px_per_cm:.2f} ⟡ ݁ . ⊹ ₊ ݁."
-                    )
-
-            else:
-                if verbose:
-                    print("\n> Using provided physical dimensions:")
-                    print(f"    - width_cm:  {width_cm}")
-                    print(f"    - length_cm: {length_cm}")
-                    print(
-                        "\n        . ݁₊ ⊹ . ݁ ⟡ ݁ Measurements will be returned in PIXEL units ⟡ ݁ . ⊹ ₊ ݁."
-                    )
-
-        return None
 
     ##########################################################################################
     # Wrapper: label + size reference detection
@@ -620,7 +258,7 @@ class FruitInternalAnalyzer:
             detection in :meth:`_setup_calibration`. Default is False.
 
         """
-        if self.img is None:
+        if self.workspace.img is None:
             raise ValueError("No image loaded. Run load_img() first.")
         metadata = self._is_metadata_saved
 
@@ -639,34 +277,42 @@ class FruitInternalAnalyzer:
             }
 
         # 1) label
-        self._setup_label(
-            detect_label=detect_label,
-            verbose=verbose,
-            language_label=language_label,
+        label = detect_label_info(
+            self.workspace.img,
+            detect_text=detect_label,
+            languages=language_label,
             gpu=gpu,
             skip_qr=skip_qr,
+            known_text=self.label_text,
+            verbose=verbose,
         )
+        self.label_text = label.text
+        self.workspace.label_roi = label.roi
 
         # 2) calibration
-        self._setup_calibration(
-            verbose=verbose,
-            confidence=confidence,
-            font_size=font_size,
+        scale = calibrate_scale(
+            self.workspace.img,
             width_cm=width_cm,
             length_cm=length_cm,
             diameter_cm=diameter_cm,
             skip_yolo=skip_yolo,
+            confidence=confidence,
+            font_size=font_size,
+            verbose=verbose,
         )
+        self.px_per_cm = scale.px_per_cm
+        self.workspace.ref_roi = scale.ref_roi
+        self._img_copy = scale.annotated_img
 
 
         # Plot
-        if plot and self._ref_roi:
-            h_img, w_img = self.img.shape[:2]
+        if plot and self.workspace.ref_roi:
+            h_img, w_img = self.workspace.img.shape[:2]
             margin = 5  # px
 
             # Determine orientation and plot size
             is_portrait = h_img > w_img
-            n = len(self._ref_roi)
+            n = len(self.workspace.ref_roi)
 
             if is_portrait:
                 nrows, ncols = n, 1
@@ -678,7 +324,7 @@ class FruitInternalAnalyzer:
             plt.figure(figsize=figsize)
 
             # Plot all the reference boxes detected
-            for i, ref_contour in enumerate(self._ref_roi, 1):
+            for i, ref_contour in enumerate(self.workspace.ref_roi, 1):
                 x, y, w, h = cv2.boundingRect(ref_contour)
                 # Add the margin
                 x1 = max(0, x - margin)
@@ -711,7 +357,7 @@ class FruitInternalAnalyzer:
     ) -> None:
         """ """
 
-        if self.mask_fruit is None:
+        if self.workspace.mask_fruit is None:
             raise ValueError("No mask available. Run generate_fruit_mask() first.")
 
         if self.l_transformed is None:
@@ -722,7 +368,7 @@ class FruitInternalAnalyzer:
 
         generate_l_channel_histogram(
             l_transformed=self.l_transformed,
-            fruit_mask=self.mask_fruit,
+            fruit_mask=self.workspace.mask_fruit,
             otsu_offset=otsu_offset,
             plot_size=plot_size,
         )
@@ -734,16 +380,16 @@ class FruitInternalAnalyzer:
     def edit_mask(self, verbose: bool = True) -> None:
         """Manually edit the locule mask if available, otherwise the fruit mask."""
 
-        if self.mask_locules is not None:
-            self.mask_locules = interactive_mask_editor(
-                self.mask_locules,
-                original_img=self.img,
+        if self.workspace.mask_locules is not None:
+            self.workspace.mask_locules = interactive_mask_editor(
+                self.workspace.mask_locules,
+                original_img=self.workspace.img,
                 verbose = verbose
             )
-        elif self.mask_fruit is not None:
-            self.mask_fruit = interactive_mask_editor(
-                self.mask_fruit,
-                original_img=self.img,
+        elif self.workspace.mask_fruit is not None:
+            self.workspace.mask_fruit= interactive_mask_editor(
+                self.workspace.mask_fruit,
+                original_img=self.workspace.img,
                 verbose = verbose
             )
         else:
@@ -782,7 +428,7 @@ class FruitInternalAnalyzer:
         ValueError
             If no image is loaded or ``sample_size`` is not a positive integer.
         """
-        if self.img is None:
+        if self.workspace.img is None:
             raise ValueError("No image loaded. Run load_img() first.")
 
         if isinstance(sample_size, float) or sample_size < 1:
@@ -791,155 +437,14 @@ class FruitInternalAnalyzer:
             )
 
         generate_scatter_plot(
-            img_hsv=self._img_hsv,
-            img_rgb=self.img[..., ::-1],
+            img_hsv=self.workspace.img_hsv,
+            img_rgb=self.workspace.img[..., ::-1],
             sample_size=sample_size,
             plot_size=plot_size,
         )
 
         return None
 
-    ##########################################################################################
-    # Create a binary mask for fruits
-    ##########################################################################################
-    def generate_fruit_mask(
-        self,
-        plot: bool = True,
-        plot_size: Tuple[int, int] = (5, 5),
-        stamp: bool = False,
-        lower_hsv: Optional[Tuple[int,int,int]] = None,
-        upper_hsv: Optional[Tuple[int,int,int]] = None,
-        n_iteration: int = 1,
-        kernel_blur: Optional[int] = None,
-        kernel_open: Optional[int] = None,
-        kernel_close: Optional[int] = None,
-        canny_min: Optional[int] = None,
-        canny_max: Optional[int] = None,
-        remove_roi: bool = True,
-        roi_expansion: int = 0,
-        background_color: Optional[str] = None,
-        fill_holes: bool = False,
-        apply_convex_hull: bool = False,
-        erosion_px: int = 0,
-    ) -> None:
-
-        if self.img is None:
-            raise ValueError("No image loaded. Run load_image() first.")
-
-        metadata = self._is_metadata_saved
-        if metadata:
-            self._parameters.generate_fruit_mask_params = {
-                "stamp": stamp,
-                "lower_hsv": lower_hsv,
-                "upper_hsv": upper_hsv,
-                "background_color": background_color,
-                "kernel_blur": kernel_blur,
-                "kernel_open": kernel_open,
-                "kernel_close": kernel_close,
-                "canny_min": canny_min,
-                "canny_max": canny_max,
-                "n_iteration": n_iteration,
-                "fill_holes": fill_holes,
-                "apply_convex_hull": apply_convex_hull,
-                "roi_expansion": roi_expansion,
-                "remove_roi": remove_roi,
-                "erosion_px": erosion_px,
-            }
-        if stamp:
-            img = 255 - self.img[..., ::-1]
-
-        else:
-            img = cv2.cvtColor(self.img[..., ::-1], cv2.COLOR_RGB2HSV)
-
-        # Create base mask
-        self.mask_fruit = create_mask(
-            img_hsv=img,
-            n_iteration=n_iteration,
-            plot=False,
-            plot_size=plot_size,
-            kernel_blur=kernel_blur,
-            kernel_open=kernel_open,
-            kernel_close=kernel_close,
-            canny_max=canny_max,
-            canny_min=canny_min,
-            lower_hsv=lower_hsv,
-            upper_hsv=upper_hsv,
-            background_color=background_color,
-            fill_holes=fill_holes,
-            apply_convex_hull=apply_convex_hull,
-        )
-
-        # Remove label and reference ROIs from mask
-        if remove_roi:
-            mask_rois = np.zeros_like(self.mask_fruit)
-
-            # Label ROI
-            if hasattr(self, "_label_roi") and self._label_roi:
-                for box in self._label_roi:
-                    x, y = box["x"], box["y"]
-                    w, h = box["width"], box["height"]
-                    # x_expanded = max(0, x - roi_expansion)
-                    # y_expanded = max(0, y - roi_expansion)
-                    # w_expanded = w + 2 * roi_expansion
-                    # h_expanded = h + 2 * roi_expansion
-                    cv2.rectangle(
-                        mask_rois,
-                        (x, y),
-                        (x + w, y + h), 255, -1,
-                    )
-
-            # Reference ROI
-            if hasattr(self, "_ref_roi") and self._ref_roi:
-                for roi in self._ref_roi:
-                    x, y, w, h = cv2.boundingRect(roi)
-                    x_expanded = max(0, x - roi_expansion)
-                    y_expanded = max(0, y - roi_expansion)
-                    w_expanded = w + 2 * roi_expansion
-                    h_expanded = h + 2 * roi_expansion
-                    cv2.rectangle(
-                        mask_rois,
-                        (x_expanded, y_expanded),
-                        (x_expanded + w_expanded, y_expanded + h_expanded),
-                        255,
-                        -1,
-                    )
-
-            # Color checker ROI
-            if hasattr(self, "_checker_coords") and self._checker_coords is not None:
-                x = self._checker_coords['x1']
-                y = self._checker_coords['y1']
-                w = self._checker_coords['x2'] - self._checker_coords['x1']
-                h = self._checker_coords['y2'] - self._checker_coords['y1']
-                x_expanded = max(0, x - roi_expansion)
-                y_expanded = max(0, y - roi_expansion)
-                w_expanded = w + 2 * roi_expansion
-                h_expanded = h + 2 * roi_expansion
-                cv2.rectangle(
-                    mask_rois,
-                    (x_expanded, y_expanded),
-                    (x_expanded + w_expanded, y_expanded + h_expanded),
-                    255,
-                    -1,
-                )
-
-            self.mask_fruit = cv2.bitwise_and(
-                self.mask_fruit, cv2.bitwise_not(mask_rois)
-            )
-
-        # Apply erosion
-        if erosion_px > 0:
-            kernel = cv2.getStructuringElement(
-                cv2.MORPH_ELLIPSE, (erosion_px * 2 + 1, erosion_px * 2 + 1)
-            )
-            self.mask_fruit = cv2.erode(self.mask_fruit.copy(), kernel, iterations=1)
-
-        if plot:
-            plt.figure(figsize=plot_size)
-            plt.imshow(self.mask_fruit, cmap="gray")
-            plt.axis("off")
-            plt.show()
-
-        return None
 
     ##########################################################################################
     # OPTIONAL: Create locule-fruit contrast
@@ -1015,7 +520,7 @@ class FruitInternalAnalyzer:
             }
 
         self.l_transformed = apply_contrast(
-            img=self.img,
+            img=self.workspace.img,
             contrast_method=contrast_method,
             gamma=gamma,
             gain=gain,
@@ -1085,7 +590,7 @@ class FruitInternalAnalyzer:
         """
         # Validation
 
-        if self.mask_fruit is None:
+        if self.workspace.mask_fruit is None:
             raise ValueError("No mask available. Run generate_fruit_mask() first.")
 
         if self.l_transformed is None:
@@ -1113,9 +618,9 @@ class FruitInternalAnalyzer:
         else:
             use_otsu = False
 
-        self.mask_locules = create_mask_locules(
+        self.workspace.mask_locules = create_mask_locules(
             l_transformed=self.l_transformed,
-            fruit_mask=self.mask_fruit,
+            fruit_mask=self.workspace.mask_fruit,
             thresh_min=thresh_min,
             kernel_close=kernel_close,
             kernel_open=kernel_open,
@@ -1132,183 +637,6 @@ class FruitInternalAnalyzer:
 
         return None
 
-    ##########################################################################################
-    # Detect fruits on the mask
-    ##########################################################################################
-
-    def detect_fruits(
-        self,
-        min_fruit_circularity: float = 0.5,
-        verbose: bool = True,
-        min_locule_area: int = 50,
-        min_locule_per_fruit: int = 1,
-        min_fruit_area: int = 1000,
-        max_fruit_area: Optional[int] = None,
-        plot: bool = False,
-        plot_size: Tuple[int, int] = (5, 5),
-        contour_color: Tuple[int, int, int] = (0, 255, 0),
-        locule_color: Tuple[int, int, int] = (255, 0, 255),
-        locule_thickness: int = 2,
-        contour_thickness: int = 2,
-        pericarp_int_color: Tuple[int, int, int] = (93, 238, 255),
-        pericarp_int_thickness: int = 2,
-        dilation_factor: Optional[float] = None,
-        rescale_factor: Optional[float] = None,
-    ) -> None:
-        """
-        Detect individual fruits and their locules from the binary mask.
-
-        Delegates to :func:`~traitly.fruit_phenotyping.mask.find_fruits` using
-        :attr:`mask_locules` when available, otherwise :attr:`mask_fruit`.
-        Populates :attr:`contours` and :attr:`fruit_locule_map`.
-
-        Parameters
-        ----------
-        min_fruit_circularity : float, optional
-            Minimum circularity score in [0, 1] to accept a contour as a
-        verbose : bool, optional
-            If True, print a summary of detected fruits and parameters used.
-            Default is True.
-        min_locule_area : int, optional
-            Minimum contour area in pixels to consider a region as a locule.
-            Default is 50.
-        min_locule_per_fruit : int, optional
-            Minimum number of locules required to accept a fruit. Default is
-            1.
-        min_fruit_area : int or None, optional
-            Minimum contour area in pixels to accept a fruit. If None, no
-            lower bound is applied. Default is None.
-        max_fruit_area : int or None, optional
-            Maximum contour area in pixels to accept a fruit. If None, no
-            upper bound is applied. Default is None.
-        plot : bool, optional
-            If True, display detected fruit contours on the image. Default is
-            False.
-        plot_size : tuple of int, optional
-            Figure size for the detection plot. Default is (5, 5).
-        contour_color : tuple of int, optional
-            BGR color for drawing fruit contours. Default is ``(0, 255, 0)``.
-        contour_thickness : int, optional
-            Line thickness for contour drawing. Default is 2.
-        rescale_factor : float or None, optional
-            Factor in (0, 1] to downscale the mask before detection. Area
-            thresholds are adjusted automatically. If ``None`` or 1, no
-            rescaling is applied. Default is ``None``.
-
-        Raises
-        ------
-        ValueError
-            If :attr:`mask_fruit` is not available.
-        """
-
-        # Validation: if mask exists, mask_locules should also exist
-        if self.mask_fruit is None:
-            raise ValueError("No mask available. Run generate_fruit_mask() first.")
-
-        metadata = self._is_metadata_saved
-        if metadata:
-            self._parameters.detect_fruits_params = {
-                "min_fruit_area": min_fruit_area,
-                "max_fruit_area": max_fruit_area,
-                "min_fruit_circularity": min_fruit_circularity,
-                "min_locule_area": min_locule_area,
-                "min_locule_per_fruit": min_locule_per_fruit,
-                "rescale_factor":rescale_factor
-            }
-
-        if self.mask_locules is not None:
-            mask = self.mask_locules
-        else:
-            mask = self.mask_fruit
-
-        self.contours, self.fruit_locule_map = find_fruits(
-            mask,
-            min_fruit_area=min_fruit_area,
-            max_fruit_area=max_fruit_area,
-            min_circularity=min_fruit_circularity,
-            min_locule_area=min_locule_area,
-            min_locules_per_fruit=min_locule_per_fruit,
-            rescale_factor=rescale_factor
-        )
-
-        if self.fruit_locule_map is not None:
-            n_fruits_detected = len(self.fruit_locule_map)
-        else:
-            n_fruits_detected = "0"
-
-        if verbose:
-            optional_config = {
-                "min_fruit_area": min_fruit_area,
-                "max_fruit_area": max_fruit_area,
-            }
-            print("\n" + "=" * 37)
-            print(
-                f"        . ݁₊ ⊹ . ݁ ⟡ ݁ Detected fruits: {n_fruits_detected} ⟡ ݁ . ⊹ ₊ ݁."
-            )
-            print("\n > Parameters used:")
-            print(f"        - min_fruit_circularity: {min_fruit_circularity}")
-            print(f"        - min_locule_area: {min_locule_area}")
-            print(f"        - min_locule_per_fruit: {min_locule_per_fruit}")
-
-            for parameter, value in optional_config.items():
-                if value is not None:
-                    print(f"        - {parameter}: {value}")
-
-            print("=" * 37)
-
-        if plot:
-            if dilation_factor is not None:
-                self._dilation_factor = dilation_factor
-
-            img_copy = self.img[..., ::-1].copy()
-            for fruit_id, locule_ids in self.fruit_locule_map.items():
-                # Fruits
-                cv2.drawContours(
-                    img_copy,
-                    [self.contours[fruit_id]],
-                    -1,
-                    contour_color,
-                    contour_thickness,
-                )
-                # Locules
-                if locule_ids:
-                    for loc_id in locule_ids:
-                        # Locule contour
-                        cv2.drawContours(
-                            img_copy,
-                            [self.contours[loc_id]],
-                            -1,
-                            locule_color,
-                            locule_thickness,
-                        )
-
-                    internal_contour = get_internal_pericarp_contour(
-                        locules=locule_ids,
-                        contours=self.contours,
-                        fruit_id=fruit_id,
-                        img_shape=self.img_shape,
-                        dilation_factor=dilation_factor,
-                    )
-
-                    if internal_contour is not None and len(internal_contour) > 0:
-                        cv2.drawContours(
-                            img_copy,
-                            [internal_contour],
-                            -1,
-                            pericarp_int_color,
-                            pericarp_int_thickness,
-                        )
-
-            base_fontsize = 6
-            fontsize = base_fontsize + (plot_size[0])
-
-            plt.figure(figsize=plot_size)
-            plt.imshow(img_copy)
-            plt.axis("off")
-            plt.title(f"Fruits: {len(self.fruit_locule_map)}", fontsize=fontsize)
-            plt.show()
-
-        return None
 
     ##########################################################################################
     # OPTIONAL: Create tissue masks for a single fruit
@@ -1359,34 +687,34 @@ class FruitInternalAnalyzer:
         """
 
         # Validation
-        if self.mask_fruit is None:
+        if self.workspace.mask_fruit is None:
             raise ValueError("No mask available. Run generate_fruit_mask() first.")
-        if self.contours is None:
+        if self.workspace.contours is None:
             raise ValueError("No contours available. Run detect_fruits() first.")
-        if self.fruit_locule_map is None:
+        if self.workspace.fruit_locule_map is None:
             raise ValueError(
                 "No fruit-locule mapping available. Run detect_fruits() first."
             )
 
-        if not self.fruit_locule_map:
+        if not self.workspace.fruit_locule_map:
             raise ValueError(
                 "No fruits detected. Make sure detect_fruits() found valid fruit "
                 "contours before calling analyze_color()."
             )
 
-        if self.mask_locules is not None:
-            mask = self.mask_locules
+        if self.workspace.mask_locules is not None:
+            mask = self.workspace.mask_locules
         else:
-            mask = self.mask_fruit
+            mask = self.workspace.mask_fruit
 
         if dilation_factor is not None:
-            self._dilation_factor = dilation_factor
+            self.workspace.dilation_factor = dilation_factor
 
         get_single_fruit_masks(
-            img=self.img,
+            img=self.workspace.img,
             mask=mask,
-            contours=self.contours,
-            fruit_locule_map=self.fruit_locule_map,
+            contours=self.workspace.contours,
+            fruit_locule_map=self.workspace.fruit_locule_map,
             fruit_id=fruit_id,
             plot_size=plot_size,
             overlay=overlay,
@@ -1395,7 +723,7 @@ class FruitInternalAnalyzer:
             overlay_legend=overlay_legend,
             plot=True,
             only_fruit=only_fruit,
-            dilation_factor=self._dilation_factor,
+            dilation_factor=self.workspace.dilation_factor,
         )
 
     ##########################################################################################
@@ -1519,16 +847,16 @@ class FruitInternalAnalyzer:
             detected.
         """
         # Validation
-        if self.mask_fruit is None:
+        if self.workspace.mask_fruit is None:
             raise ValueError("No mask available. Run generate_fruit_mask() first.")
-        if self.contours is None:
+        if self.workspace.contours is None:
             raise ValueError("No contours available. Run detect_fruits() first.")
-        if self.fruit_locule_map is None:
+        if self.workspace.fruit_locule_map is None:
             raise ValueError(
                 "No fruit-locule mapping available. Run detect_fruits() first."
             )
 
-        if not self.fruit_locule_map:
+        if not self.workspace.fruit_locule_map:
             raise ValueError(
                 "No fruits detected. Make sure detect_fruits() found valid fruit contours before calling analyze_color()."
             )
@@ -1537,13 +865,13 @@ class FruitInternalAnalyzer:
             self.label_text = "No detected"
 
         if self._img_copy is None:
-            self._img_copy = self.img.copy()
+            self._img_copy = self.workspace.img.copy()
 
         saved_color_results = getattr(self.results, "color_results", None)
         saved_color_image = getattr(self.results, "color_image", None)
 
         if dilation_factor is not None:
-            self._dilation_factor = dilation_factor
+            self.workspace.dilation_factor = dilation_factor
 
         # For color results
         self._is_morphology_results = True
@@ -1552,11 +880,11 @@ class FruitInternalAnalyzer:
             # Image
             img=self._img_copy,
             path=self.input_path,
-            contours=self.contours,
-            fruit_locule_map=self.fruit_locule_map,
+            contours=self.workspace.contours,
+            fruit_locule_map=self.workspace.fruit_locule_map,
             # Size reference and image metadata
             px_per_cm=self.px_per_cm,
-            img_name=self.img_name,
+            img_name=self.workspace.img_name,
             label_text=self.label_text,
             # Fruit contour
             contour_mode=contour_mode,
@@ -1567,8 +895,8 @@ class FruitInternalAnalyzer:
             # Pericarp thickness
             num_rays=num_rays,
             # Internal pericarp contour
-            dilation_factor=self._dilation_factor,
-            img_shape=self.img_shape,
+            dilation_factor=self.workspace.dilation_factor,
+            img_shape=self.workspace.img_shape,
             # Plot annotated image
             plot=plot,
             plot_size=plot_size,
@@ -1623,7 +951,7 @@ class FruitInternalAnalyzer:
                 "centroid_locule_color": centroid_locule_color,
                 "centroid_locule_thickness": centroid_locule_thickness,
                 "is_locule": is_locule,
-                "dilation_factor": self._dilation_factor,
+                "dilation_factor": self.workspace.dilation_factor,
             }
 
         self.results.morphology_results = pd.DataFrame(self.results.morphology_results)
@@ -1807,16 +1135,16 @@ class FruitInternalAnalyzer:
         """
 
         # Validation
-        if self.mask_fruit is None:
+        if self.workspace.mask_fruit is None:
             raise ValueError("No mask available. Run generate_fruit_mask() first.")
-        if self.contours is None:
+        if self.workspace.contours is None:
             raise ValueError("No contours available. Run detect_fruits() first.")
-        if self.fruit_locule_map is None:
+        if self.workspace.fruit_locule_map is None:
             raise ValueError(
                 "No fruit-locule mapping available. Run detect_fruits() first."
             )
 
-        if not self.fruit_locule_map:
+        if not self.workspace.fruit_locule_map:
             raise ValueError(
                 "No fruits detected. Make sure detect_fruits() found valid fruit contours before calling analyze_color()."
             )
@@ -1825,10 +1153,10 @@ class FruitInternalAnalyzer:
             self.label_text = "No detected"
 
         if dilation_factor is not None:
-            self._dilation_factor = dilation_factor
+            self.workspace.dilation_factor = dilation_factor
 
         if self._img_copy is None:
-            self._img_copy = self.img.copy()
+            self._img_copy = self.workspace.img.copy()
 
         metadata = self._is_metadata_saved
         if metadata:
@@ -1849,7 +1177,7 @@ class FruitInternalAnalyzer:
                 "label_color": label_color,
                 "label_opacity": label_opacity,
                 "get_color_histogram": get_color_histogram,
-                "dilation_factor": self._dilation_factor,
+                "dilation_factor": self.workspace.dilation_factor,
                 "dark_thresh": dark_thresh,
             }
 
@@ -1864,8 +1192,8 @@ class FruitInternalAnalyzer:
         # Annotate independent image for color results
         annotate_all_fruits(
             annotated_img=self.results.color_image,
-            contours=self.contours,
-            fruit_locule_map=self.fruit_locule_map,
+            contours=self.workspace.contours,
+            fruit_locule_map=self.workspace.fruit_locule_map,
             font_scale=font_size,
             font_thickness=font_thickness,
             pericarp_ext_color=pericarp_ext_color,
@@ -1879,7 +1207,7 @@ class FruitInternalAnalyzer:
             text_color=font_color,
             label_background_color=label_color,
             label_opacity=label_opacity,
-            dilation_factor=self._dilation_factor,
+            dilation_factor=self.workspace.dilation_factor,
         )
 
         if plot:
@@ -1889,20 +1217,20 @@ class FruitInternalAnalyzer:
             plt.show()
 
         # use locule mask if available, otherwise use fruit mask
-        if self.mask_locules is not None:
-            mask = self.mask_locules
+        if self.workspace.mask_locules is not None:
+            mask = self.workspace.mask_locules
         else:
-            mask = self.mask_fruit
+            mask = self.workspace.mask_fruit
 
         if get_color_histogram:
             color_results = get_fruit_color_histograms(
-                img=self.img,
-                hsv_img=self._img_hsv,
+                img=self.workspace.img,
+                hsv_img=self.workspace.img_hsv,
                 label=self.label_text,
-                contours=self.contours,
+                contours=self.workspace.contours,
                 mask=mask,
-                fruit_locule_map=self.fruit_locule_map,
-                image_name=self.img_name,
+                fruit_locule_map=self.workspace.fruit_locule_map,
+                image_name=self.workspace.img_name,
                 color_space=color_space,
                 renumber=True,
                 normalize=False,
@@ -1913,15 +1241,15 @@ class FruitInternalAnalyzer:
 
         else:
             color_results = analyze_all_fruits_color(
-                img=self.img,
+                img=self.workspace.img,
                 mask=mask,
-                contours=self.contours,
-                fruit_locule_map=self.fruit_locule_map,
+                contours=self.workspace.contours,
+                fruit_locule_map=self.workspace.fruit_locule_map,
                 stat=stat,
                 tissue=tissue,
                 renumber=True,
                 color_space=color_space,
-                dilation_factor=self._dilation_factor,
+                dilation_factor=self.workspace.dilation_factor,
                 dark_threshold=dark_thresh,
             )
 
@@ -1933,7 +1261,7 @@ class FruitInternalAnalyzer:
                 names=["fruit_id", "tissue"],
             ).reset_index()
 
-            df.insert(0, "image_name", self.img_name)
+            df.insert(0, "image_name", self.workspace.img_name)
             df.insert(1, "label", self.label_text)
             self.results.color_results = df
 
@@ -1982,7 +1310,7 @@ class FruitInternalAnalyzer:
             }
 
         result = _detect_color_checker(
-            self._img_copy if self._img_copy is not None else self.img,
+            self._img_copy if self._img_copy is not None else self.workspace.img,
             plot=plot,
             plot_size=plot_size,
             verbose=verbose,
@@ -1990,11 +1318,11 @@ class FruitInternalAnalyzer:
 
         # If not checker, continue with a fast exit
         if result is None:
-            self._checker_coords = None
+            self.workspace.checker_coords = None
             self._color_charts = None
             return None
 
-        self._checker_coords, self._color_charts, checker_img = result
+        self.workspace.checker_coords, self._color_charts, checker_img = result
 
         return None
 
@@ -2124,12 +1452,12 @@ class FruitInternalAnalyzer:
             except Exception as e:
                 raise RuntimeError(f"[detect_fruits] {e}")
 
-            if not self.fruit_locule_map:
+            if not self.workspace.fruit_locule_map:
                 raise RuntimeError(
                     "[detect_fruits] {No valid fruits detected in image}"
                 )
 
-            n_fruits = len(self.fruit_locule_map)
+            n_fruits = len(self.workspace.fruit_locule_map)
 
             # 6. analyze_morphology
             if analyze_morphology:
@@ -2462,7 +1790,7 @@ class FruitInternalAnalyzer:
         ValueError
             If no image has been loaded.
         """
-        if self.img is None:
+        if self.workspace.img is None:
             raise ValueError("No image loaded. Run load_img() first.")
 
         if annotated:
@@ -2470,11 +1798,11 @@ class FruitInternalAnalyzer:
                 print(
                     "Warning: No annotated image, showing original image instead. Run analyze_color() or analyze_morphology() first."
                 )
-                img = self.img[..., ::-1]
+                img = self.workspace.img[..., ::-1]
             else:
                 img = self.results.morphology_image
         else:
-            img = self.img[..., ::-1]
+            img = self.workspace.img[..., ::-1]
 
         plt.figure(figsize=plot_size)
         plt.imshow(img)

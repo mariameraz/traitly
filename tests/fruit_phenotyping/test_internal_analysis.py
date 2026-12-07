@@ -24,7 +24,9 @@ matplotlib.use("Agg")  # headless backend, no windows popping up during tests
 from traitly.fruit_phenotyping import FruitInternalAnalyzer
 import traitly.fruit_phenotyping.internal_analysis as internal_analysis_mod
 from traitly.fruit_phenotyping.internal_analysis import _process_internal_image_worker
-
+import traitly.fruit_phenotyping._analyzer.base as base_mod
+from traitly.fruit_phenotyping._analyzer.label import LabelInfo
+from traitly.fruit_phenotyping._analyzer.scale import ScaleInfo
 
 ##########################################################################
 # Valid cranberry image
@@ -49,7 +51,7 @@ def cranberry_valid():
 def test_load_image():
     cranberry = FruitInternalAnalyzer(path=valid_img)
     cranberry.load_image(plot=False)
-    assert cranberry.img is not None
+    assert cranberry.workspace.img is not None
 
 
 def test_morphology_columns(cranberry_valid):
@@ -101,10 +103,10 @@ def test_invalid_locule_segmentation():
     cranberry.setup_measurements(skip_yolo=True)
     cranberry.generate_fruit_mask(plot=False)
     cranberry.detect_fruits(plot=False)
-    assert len(cranberry.fruit_locule_map.items()) == 0
+    assert len(cranberry.workspace.fruit_locule_map.items()) == 0
 
 def test_fruits_detected(cranberry_valid):
-    assert len(cranberry_valid.fruit_locule_map) > 0
+    assert len(cranberry_valid.workspace.fruit_locule_map) > 0
 
 def test_color_columns(cranberry_valid):
     df = cranberry_valid.results.color_results
@@ -168,18 +170,6 @@ def test_no_negative_measurements(cranberry_valid):
         )
 
 class TestSetupCalibration:
-    def test_only_width_cm_raises(self):
-        c = FruitInternalAnalyzer(path=valid_img)
-        c.load_image(plot=False)
-        with pytest.raises(ValueError):
-            c._setup_calibration(width_cm=5, verbose=False)
-
-    def test_width_and_length_cm_fast_mode(self):
-        c = FruitInternalAnalyzer(path=valid_img)
-        c.load_image(plot=False)
-        c._setup_calibration(width_cm=5, length_cm=7, verbose=True)
-        assert c.px_per_cm is not None
-        assert c._ref_roi is None
 
     def test_setup_measurements_raises_without_image(self):
         c = FruitInternalAnalyzer(path=valid_img)
@@ -202,15 +192,15 @@ class TestGenerateFruitMaskExtra:
         c = FruitInternalAnalyzer(path=valid_img)
         c.load_image(plot=False)
         c.generate_fruit_mask(plot=False, stamp=True)
-        assert c.mask_fruit is not None
+        assert c.workspace.mask_fruit is not None
 
     def test_erosion_px_applied(self):
         c = FruitInternalAnalyzer(path=valid_img)
         c.load_image(plot=False)
         c.generate_fruit_mask(plot=False)
-        no_erosion = c.mask_fruit.copy()
+        no_erosion = c.workspace.mask_fruit.copy()
         c.generate_fruit_mask(plot=False, erosion_px=3)
-        assert c.mask_fruit.sum() <= no_erosion.sum()
+        assert c.workspace.mask_fruit.sum() <= no_erosion.sum()
 
     def test_plot_true(self):
         c = FruitInternalAnalyzer(path=valid_img)
@@ -223,7 +213,7 @@ class TestGenerateFruitMaskExtra:
         c.load_image(plot=False)
         c._checker_coords = {"x1": 5, "y1": 5, "x2": 30, "y2": 30}
         c.generate_fruit_mask(plot=False, remove_roi=True)
-        assert c.mask_fruit is not None
+        assert c.workspace.mask_fruit is not None
 
 
 class TestGenerateLoculeMaskValidation:
@@ -268,11 +258,11 @@ class TestEditMask:
         c = FruitInternalAnalyzer(path=valid_img)
         c.load_image(plot=False)
         c.generate_fruit_mask(plot=False)
-        fake = c.mask_fruit.copy()
+        fake = c.workspace.mask_fruit.copy()
         monkeypatch.setattr(internal_analysis_mod, "interactive_mask_editor",
                              lambda mask_in, original_img, verbose: fake)
         c.edit_mask(verbose=False)
-        assert c.mask_fruit is fake
+        assert c.workspace.mask_fruit is fake
 
     def test_edits_locule_mask(self, monkeypatch):
         c = FruitInternalAnalyzer(path=valid_img)
@@ -281,11 +271,11 @@ class TestEditMask:
         c.generate_fruit_mask(plot=False)
         c.enhance_locule_contrast(plot=False)
         c.generate_locule_mask(plot=False)
-        fake = c.mask_locules.copy()
+        fake = c.workspace.mask_locules.copy()
         monkeypatch.setattr(internal_analysis_mod, "interactive_mask_editor",
                              lambda mask_in, original_img, verbose: fake)
         c.edit_mask(verbose=False)
-        assert c.mask_locules is fake
+        assert c.workspace.mask_locules is fake
 
 class TestGenerateColorScatterplot:
     def test_raises_without_image(self):
@@ -378,81 +368,12 @@ class TestLoadImageNoInputPath:
         with pytest.raises(ValueError):
             c.load_image(plot=False)
 
-class TestSetupLabelBranches:
-    def _fresh(self):
-        c = FruitInternalAnalyzer(path=valid_img)
-        c.load_image(plot=False)
-        return c
-
-    def test_reuses_existing_label_text(self, capsys):
-        c = self._fresh()
-        c.label_text = "ALREADY_DETECTED"
-        c._setup_label(verbose=True, detect_label=True)
-        captured = capsys.readouterr()
-        assert c.label_text == "ALREADY_DETECTED"
-        assert "ALREADY_DETECTED" in captured.out
-
-    def test_skip_qr_true_prints_skipped(self, monkeypatch, capsys):
-        c = self._fresh()
-        monkeypatch.setattr(internal_analysis_mod, "detect_label_box_yolo", lambda **kw: None)
-        monkeypatch.setattr(internal_analysis_mod, "detect_label_box", lambda **kw: None)
-        c._setup_label(verbose=True, detect_label=True, skip_qr=True,)
-        captured = capsys.readouterr()
-        assert "QR detection: SKIPPED" in captured.out
-
-    def test_skip_qr_false_calls_detect_qr(self, monkeypatch):
-        c = self._fresh()
-        monkeypatch.setattr(internal_analysis_mod, "detect_qr", lambda img: "QR_TEXT")
-        monkeypatch.setattr(internal_analysis_mod, "detect_label_box_yolo", lambda **kw: None)
-        monkeypatch.setattr(internal_analysis_mod, "detect_label_box", lambda **kw: None)
-        c._setup_label(verbose=False, detect_label=True, skip_qr=False,)
-        assert c.label_text == "QR_TEXT"
-
-    def test_label_roi_fallback_when_yolo_returns_none(self, monkeypatch):
-        c = self._fresh()
-        monkeypatch.setattr(internal_analysis_mod, "detect_qr", lambda img: None)
-        monkeypatch.setattr(internal_analysis_mod, "detect_label_box_yolo", lambda **kw: None)
-        monkeypatch.setattr(internal_analysis_mod, "detect_label_box", lambda **kw: [{"x": 1, "y": 1, "width": 5, "height": 5}])
-        monkeypatch.setattr(internal_analysis_mod, "detect_label_text", lambda **kw: None)
-        c._setup_label(verbose=False, detect_label=True, skip_qr=False,)
-        assert c._label_roi == [{"x": 1, "y": 1, "width": 5, "height": 5}]
-
-    def test_label_roi_is_always_detected(self, monkeypatch):
-        """The ROI is detected even when label text is not requested."""
-        c = self._fresh()
-        roi = [{"x": 10, "y": 10, "width": 50, "height": 20}]
-        monkeypatch.setattr(internal_analysis_mod, "detect_label_box_yolo", lambda **kw: roi)
-
-        c._setup_label(verbose=False, detect_label=False)
-
-        assert c._label_roi == roi
-        assert c.label_text == "No detected"
-
-    def test_label_roi_is_replaced_when_nothing_detected(self, monkeypatch):
-        c = self._fresh()
-        c._label_roi = [{"x": 1, "y": 1, "width": 5, "height": 5}]
-        monkeypatch.setattr(internal_analysis_mod, "detect_label_box_yolo", lambda **kw: [])
-        monkeypatch.setattr(internal_analysis_mod, "detect_label_box", lambda **kw: [])
-        c._setup_label(verbose=False, detect_label=True, skip_qr=True)
-        assert c._label_roi is None
-
-    def test_no_label_detected_final_message(self, monkeypatch, capsys):
-        c = self._fresh()
-        monkeypatch.setattr(internal_analysis_mod, "detect_qr", lambda img: None)
-        monkeypatch.setattr(internal_analysis_mod, "detect_label_box_yolo", lambda **kw: None)
-        monkeypatch.setattr(internal_analysis_mod, "detect_label_box", lambda **kw: None)
-        c._setup_label(verbose=True, detect_label=True, skip_qr=False,)
-        captured = capsys.readouterr()
-        assert c.label_text == "No detected"
-        assert "No label text detected" in captured.out
-
-
 class TestSetupMeasurementsPlotLandscape:
     def test_plot_landscape_orientation(self, monkeypatch):
         c = FruitInternalAnalyzer(path=valid_img)
         c.load_image(plot=False)
-        c.img = cv2.rotate(c.img, cv2.ROTATE_90_CLOCKWISE)
-        h, w = c.img.shape[:2]
+        c.workspace.img = cv2.rotate(c.workspace.img, cv2.ROTATE_90_CLOCKWISE)
+        h, w = c.workspace.img.shape[:2]
         if h > w:
             pytest.skip("test image is portrait; landscape branch needs w >= h")
         with patch("matplotlib.pyplot.show"):
@@ -486,7 +407,7 @@ class TestGenerateLoculeMaskOtsu:
         captured = {}
         def fake_create_mask_locules(**kwargs):
             captured["use_otsu"] = kwargs.get("use_otsu")
-            return c.mask_fruit.copy()
+            return c.workspace.mask_fruit.copy()
         monkeypatch.setattr(internal_analysis_mod, "create_mask_locules", fake_create_mask_locules)
         c.generate_locule_mask(plot=False, otsu_offset=10)
         assert captured["use_otsu"] is True
@@ -496,7 +417,7 @@ class TestGenerateLoculeMaskOtsu:
         captured = {}
         def fake_create_mask_locules(**kwargs):
             captured["use_otsu"] = kwargs.get("use_otsu")
-            return c.mask_fruit.copy()
+            return c.workspace.mask_fruit.copy()
         monkeypatch.setattr(internal_analysis_mod, "create_mask_locules", fake_create_mask_locules)
         c.generate_locule_mask(plot=False, otsu_offset=None)
         assert captured["use_otsu"] is False
@@ -512,10 +433,10 @@ class TestDetectFruitsValidationAndZeroCount:
         c = FruitInternalAnalyzer(path=valid_img)
         c.load_image(plot=False)
         c.generate_fruit_mask(plot=False)
-        monkeypatch.setattr(internal_analysis_mod, "find_fruits", lambda *a, **kw: (None, None))
+        monkeypatch.setattr(base_mod, "find_fruits", lambda *a, **kw: (None, None))
         c.detect_fruits(plot=False, verbose=True)
         captured = capsys.readouterr()
-        assert c.fruit_locule_map is None
+        assert c.workspace.fruit_locule_map is None
         assert "Detected fruits: 0" in captured.out
 
 
@@ -527,52 +448,19 @@ def _make_analyzer(monkeypatch, tmp_path):
     fake_path = tmp_path / "fake.jpg"
     fake_path.touch()
     c = FruitInternalAnalyzer(str(fake_path))
-    c.img = np.zeros((20, 20, 3), dtype=np.uint8)
-    c._img_rgb = c.img.copy()
-    c._img_copy = c.img.copy()
-    c._img_hsv = c.img.copy()
+    c.workspace.img = np.zeros((20, 20, 3), dtype=np.uint8)
+    c._img_rgb = c.workspace.img.copy()
+    c._img_copy = c.workspace.img.copy()
+    c._img_hsv = c.workspace.img.copy()
     return c
-
-class TestSetupLabelQRBranch:
-    def test_qr_detected_sets_label_text_and_prints(self, monkeypatch, tmp_path, capsys):
-        c = _make_analyzer(monkeypatch, tmp_path)
-        monkeypatch.setattr(internal_analysis_mod, "detect_qr", lambda img: "ABC123")
-
-        c._setup_label(verbose=True, detect_label=True, skip_qr=False,)
-
-        assert c.label_text == "ABC123"
-        captured = capsys.readouterr()
-        assert "QR Code detected" in captured.out
-        assert "ABC123" in captured.out
-
-    def test_qr_skip_qr_true_does_not_call_detect_qr(self, monkeypatch, tmp_path):
-        c = _make_analyzer(monkeypatch, tmp_path)
-        called = {"count": 0}
-
-        def fake_detect_qr(img):
-            called["count"] += 1
-            return "should-not-be-used"
-
-        monkeypatch.setattr(internal_analysis_mod, "detect_qr", fake_detect_qr)
-
-        c._setup_label(verbose=False, detect_label=True, skip_qr=True,)
-
-        assert called["count"] == 0
-        assert c.label_text != "should-not-be-used"
-
-    def test_qr_returns_none_does_not_print_qr_line(self, monkeypatch, tmp_path, capsys):
-        c = _make_analyzer(monkeypatch, tmp_path)
-        monkeypatch.setattr(internal_analysis_mod, "detect_qr", lambda img: None)
-
-        c._setup_label(verbose=True, detect_label=True, skip_qr=False,)
-
-        captured = capsys.readouterr()
-        assert "QR Code detected" not in captured.out
 
 class TestSetupMeasurementsPlotOrientation:
     def _prep_common(self, monkeypatch, tmp_path):
         c = _make_analyzer(monkeypatch, tmp_path)
-        monkeypatch.setattr(c, "_setup_label", lambda **kwargs: None)
+        monkeypatch.setattr(
+            internal_analysis_mod, "detect_label_info",
+            lambda *a, **k: LabelInfo("No detected", None),
+        )
         monkeypatch.setattr(
             internal_analysis_mod.plt, "figure", lambda figsize=None: figsize
         )
@@ -587,14 +475,14 @@ class TestSetupMeasurementsPlotOrientation:
 
     def test_landscape_image_uses_single_row_multi_col(self, monkeypatch, tmp_path):
         c = self._prep_common(monkeypatch, tmp_path)
-        c.img = np.zeros((10, 40, 3), dtype=np.uint8)  # width > heigth -> landscape
-        c._img_rgb = c.img.copy()
+        c.workspace.img = np.zeros((10, 40, 3), dtype=np.uint8)  # width > heigth -> landscape
 
-        # simulate _setup_calibration with 2 ref_roi (n=2)
-        def fake__setup_calibration(**kwargs):
-            c._ref_roi = [np.array([[0, 0]]), np.array([[1, 1]])]
+        def fake_calibrate(img, **kw):
+            return ScaleInfo(px_per_cm=None,
+                ref_roi=[np.array([[0, 0]]), np.array([[1, 1]])],
+                annotated_img=img.copy())
 
-        monkeypatch.setattr(c, "_setup_calibration", fake__setup_calibration)
+        monkeypatch.setattr(internal_analysis_mod, "calibrate_scale", fake_calibrate)
 
         figsizes = []
         monkeypatch.setattr(
@@ -609,30 +497,31 @@ class TestSetupMeasurementsPlotOrientation:
 
     def test_portrait_image_uses_multi_row_single_col(self, monkeypatch, tmp_path):
         c = self._prep_common(monkeypatch, tmp_path)
-        c.img = np.zeros((40, 10, 3), dtype=np.uint8)  # length > width -> Portrait
-        c._img_rgb = c.img.copy()
+        c.workspace.img = np.zeros((40, 10, 3), dtype=np.uint8)  # portrait
 
-        def fake__setup_calibration(**kwargs):
-            c._ref_roi = [np.array([[0, 0]]), np.array([[1, 1]])]
-
-        monkeypatch.setattr(c, "_setup_calibration", fake__setup_calibration)
+        def fake_calibrate(img, **kw):
+            return ScaleInfo(
+                px_per_cm=None,
+                ref_roi=[np.array([[0, 0]]), np.array([[1, 1]])],
+                annotated_img=img.copy(),
+            )
+        monkeypatch.setattr(internal_analysis_mod, "calibrate_scale", fake_calibrate)
 
         figsizes = []
         monkeypatch.setattr(
-            internal_analysis_mod.plt,
-            "figure",
+            internal_analysis_mod.plt, "figure",
             lambda figsize=None: figsizes.append(figsize),
         )
 
         c.setup_measurements(plot=True, plot_size=(5, 5), verbose=False)
 
-        # if-branch (portrait): figsize=(plot_size[0], plot_size[1] * n) con n=2
+        # portrait: figsize=(plot_size[0], plot_size[1] * n) con n=2
         assert figsizes[0] == (5, 10)
 
 class TestDetectFruitsBranches:
     def _prep(self, monkeypatch, tmp_path, fruit_map):
         c = _make_analyzer(monkeypatch, tmp_path)
-        c.mask_fruit = np.ones((10, 10), dtype=np.uint8)
+        c.workspace.mask_fruit = np.ones((10, 10), dtype=np.uint8)
 
         monkeypatch.setattr(
             internal_analysis_mod,
@@ -649,7 +538,7 @@ class TestDetectFruitsBranches:
 
     def test_uses_mask_locules_when_available(self, monkeypatch, tmp_path):
         c = self._prep(monkeypatch, tmp_path, {1: [1]})
-        c.mask_locules = np.full((10, 10), 7, dtype=np.uint8)
+        c.workspace.mask_locules = np.full((10, 10), 7, dtype=np.uint8)
 
         used_masks = []
 
@@ -657,15 +546,15 @@ class TestDetectFruitsBranches:
             used_masks.append(mask)
             return ["contour1"], {1: [1]}
 
-        monkeypatch.setattr(internal_analysis_mod, "find_fruits", fake_find_fruits)
+        monkeypatch.setattr(base_mod, "find_fruits", fake_find_fruits)
 
         c.detect_fruits(verbose=False, plot=False)
 
-        assert used_masks[0] is c.mask_locules
+        assert used_masks[0] is c.workspace.mask_locules
 
     def test_uses_mask_fruit_when_locules_none(self, monkeypatch, tmp_path):
         c = self._prep(monkeypatch, tmp_path, {1: [1]})
-        c.mask_locules = None
+        c.workspace.mask_locules = None
 
         used_masks = []
 
@@ -673,71 +562,64 @@ class TestDetectFruitsBranches:
             used_masks.append(mask)
             return ["contour1"], {1: [1]}
 
-        monkeypatch.setattr(internal_analysis_mod, "find_fruits", fake_find_fruits)
+        monkeypatch.setattr(base_mod, "find_fruits", fake_find_fruits)
 
         c.detect_fruits(verbose=False, plot=False)
 
-        assert used_masks[0] is c.mask_fruit
+        assert used_masks[0] is c.workspace.mask_fruit
 
     def test_plot_true_updates_dilation_factor(self, monkeypatch, tmp_path):
         c = self._prep(monkeypatch, tmp_path, {0: []})
-        c._dilation_factor = None
+        c.workspace.dilation_factor = None
 
         c.detect_fruits(verbose=False, plot=True, dilation_factor=2.5)
 
-        assert c._dilation_factor == 2.5
-
-    def test_plot_false_does_not_update_dilation_factor(self, monkeypatch, tmp_path):
-        c = self._prep(monkeypatch, tmp_path, {0: []})
-        c._dilation_factor = None
-
-        c.detect_fruits(verbose=False, plot=False, dilation_factor=2.5)
-        assert c._dilation_factor is None
+        assert c.workspace.dilation_factor == 2.5
 
     def test_plot_true_dilation_factor_none_keeps_previous_value(self, monkeypatch, tmp_path):
         c = self._prep(monkeypatch, tmp_path, {0: []})
-        c._dilation_factor = 1.0
+        c.workspace.dilation_factor = 1.0
 
         c.detect_fruits(verbose=False, plot=True, dilation_factor=None)
 
-        assert c._dilation_factor == 1.0
+        assert c.workspace.dilation_factor == 1.0
 
 class TestGenerateSingleFruitMasksValidation:
     def _prep_valid(self, monkeypatch, tmp_path):
         c = _make_analyzer(monkeypatch, tmp_path)
-        c.mask_fruit = np.ones((10, 10), dtype=np.uint8)
-        c.contours = ["contour1"]
-        c.fruit_locule_map = {1: [1]}
+        c.workspace.mask_fruit = np.ones((10, 10), dtype=np.uint8)
+        c.workspace.contours = ["contour1"]
+        c.workspace.fruit_locule_map = {1: [1]}
         monkeypatch.setattr(internal_analysis_mod, "get_single_fruit_masks", lambda **kwargs: None)
         return c
 
     def test_raises_when_mask_fruit_is_none(self, monkeypatch, tmp_path):
         c = self._prep_valid(monkeypatch, tmp_path)
-        c.mask_fruit = None
+        c.workspace.mask_fruit = None
         with pytest.raises(ValueError, match="No mask available"):
             c.generate_single_fruit_masks()
 
     def test_raises_when_contours_is_none(self, monkeypatch, tmp_path):
         c = self._prep_valid(monkeypatch, tmp_path)
-        c.contours = None
+        c.workspace.contours = None
         with pytest.raises(ValueError, match="No contours available"):
             c.generate_single_fruit_masks()
 
     def test_raises_when_fruit_locule_map_is_none(self, monkeypatch, tmp_path):
         c = self._prep_valid(monkeypatch, tmp_path)
-        c.fruit_locule_map = None
+        c.workspace.fruit_locule_map = None
         with pytest.raises(ValueError, match="No fruit-locule mapping available"):
             c.generate_single_fruit_masks()
 
     def test_raises_when_fruit_locule_map_is_empty(self, monkeypatch, tmp_path):
         c = self._prep_valid(monkeypatch, tmp_path)
-        c.fruit_locule_map = {}
+        c.workspace.fruit_locule_map = {}
         with pytest.raises(ValueError, match="No fruits detected"):
             c.generate_single_fruit_masks()
 
     def test_uses_mask_locules_when_available(self, monkeypatch, tmp_path):
         c = self._prep_valid(monkeypatch, tmp_path)
-        c.mask_locules = np.full((10, 10), 9, dtype=np.uint8)
+        c.workspace.mask_locules = np.full((10, 10), 9, dtype=np.uint8)
 
         used_masks = []
 
@@ -748,11 +630,11 @@ class TestGenerateSingleFruitMasksValidation:
 
         c.generate_single_fruit_masks()
 
-        assert used_masks[0] is c.mask_locules
+        assert used_masks[0] is c.workspace.mask_locules
 
     def test_uses_mask_fruit_when_locules_none(self, monkeypatch, tmp_path):
         c = self._prep_valid(monkeypatch, tmp_path)
-        c.mask_locules = None
+        c.workspace.mask_locules = None
 
         used_masks = []
 
@@ -763,27 +645,27 @@ class TestGenerateSingleFruitMasksValidation:
 
         c.generate_single_fruit_masks()
 
-        assert used_masks[0] is c.mask_fruit
+        assert used_masks[0] is c.workspace.mask_fruit
 
     def test_dilation_factor_provided_updates_attribute(self, monkeypatch, tmp_path):
         c = self._prep_valid(monkeypatch, tmp_path)
-        c._dilation_factor = None
+        c.workspace.dilation_factor = None
 
         c.generate_single_fruit_masks(dilation_factor=3.0)
 
-        assert c._dilation_factor == 3.0
+        assert c.workspace.dilation_factor == 3.0
 
     def test_dilation_factor_none_keeps_previous_value(self, monkeypatch, tmp_path):
         c = self._prep_valid(monkeypatch, tmp_path)
-        c._dilation_factor = 1.5
+        c.workspace.dilation_factor = 1.5
 
         c.generate_single_fruit_masks(dilation_factor=None)
 
-        assert c._dilation_factor == 1.5
+        assert c.workspace.dilation_factor == 1.5
 
     def test_passes_dilation_factor_through_to_get_single_fruit_masks(self, monkeypatch, tmp_path):
         c = self._prep_valid(monkeypatch, tmp_path)
-        c._dilation_factor = 4.2
+        c.workspace.dilation_factor = 4.2
 
         received = {}
 
