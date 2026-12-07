@@ -548,7 +548,7 @@ class FruitInternalAnalyzer:
                 if verbose:
                     print("\n> Using provided physical dimensions:")
                     print(f"    - width_cm:  {width_cm}")
-                    print(f"    - length_cm: {width_cm}")
+                    print(f"    - length_cm: {length_cm}")
                     print(
                         "\n        . ݁₊ ⊹ . ݁ ⟡ ݁ Measurements will be returned in PIXEL units ⟡ ݁ . ⊹ ₊ ݁."
                     )
