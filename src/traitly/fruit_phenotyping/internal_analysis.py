@@ -1060,7 +1060,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         label_color: Tuple[int, int, int] = (255, 255, 255),
         label_opacity: float = 0.7,
         get_color_histogram: bool = False,
-        dark_thresh: int = 20,
+        dark_thresh: int = 0,
         dilation_factor: Optional[float] = None,
     ) -> Optional[pd.DataFrame]:
         """

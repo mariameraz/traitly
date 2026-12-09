@@ -155,7 +155,7 @@ def extract_color_features(img: np.ndarray,
                             mask: np.ndarray,
                             stat: str = 'mean',
                             color_space: str = 'all',
-                            dark_thresh: int = 15
+                            dark_thresh: int = 0
                         ) -> Dict[str, float]:
 
     """
@@ -368,7 +368,7 @@ def analyze_all_fruits_color(img: np.ndarray,
                             renumber: bool = True,
                             color_space: str = 'all',
                             dilation_factor: Optional[float] = None,
-                            dark_threshold: int = 15
+                            dark_threshold: int = 0
                     ) -> Dict[int, Dict[str, Dict[str, float]]]:
     """
     Analyze color features for all fruits in the fruit-locule map.
