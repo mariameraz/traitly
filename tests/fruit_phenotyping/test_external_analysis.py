@@ -99,7 +99,7 @@ def test_circularity_valid_ranges(cranberry_white):
 def test_fruits_detected(cranberry_white):
     cranberry_white.generate_fruit_mask(plot=False, background_color="white")
     cranberry_white.detect_fruits(plot=False)
-    assert len(cranberry_white.fruit_locule_map) > 0
+    assert len(cranberry_white.workspace.fruit_locule_map) > 0
 
 def test_cranberry_white_bg_full_pipeline(cranberry_white):
     """End-to-end smoke test: mask -> detect -> morphology -> color -> save."""
@@ -129,7 +129,7 @@ def test_pipeline_without_setup_measurements():
 
 def test_cranberry_blue_bg(cranberry_blue, tmp_path):
     cranberry_blue.setup_measurements()
-    assert cranberry_blue._ref_roi
+    assert cranberry_blue.workspace.ref_roi
     cranberry_blue.generate_fruit_mask(plot=False, background_color="blue")
     cranberry_blue.detect_fruits(plot=False)
     cranberry_blue.analyze_color(display_table=False, get_color_histogram=True)
@@ -163,12 +163,13 @@ def test_analyze_color_channels(cranberry_blue):
 # BLUE BACKGROUND TESTS (label detection enabled, QR/YOLO fallback allowed)
 # ============================================================================
 def test_detect_label(cranberry_blue_labeled):
-    assert cranberry_blue_labeled._label_roi
+    ws = cranberry_blue_labeled.workspace
+    assert ws.label_roi is not None
     assert cranberry_blue_labeled.label_text
-    assert cranberry_blue_labeled.img.any()
-    assert cranberry_blue_labeled.img_name
+    assert ws.img.any()
+    assert ws.img_name
     assert cranberry_blue_labeled._img_copy.any()
-    assert cranberry_blue_labeled._img_hsv.any()
+    assert ws.img_hsv.any()
     assert cranberry_blue_labeled.l_transformed is None
 
 
@@ -182,12 +183,13 @@ def test_L_contrast(cranberry_blue_labeled):
 # ============================================================================
 
 def test_create_mask_attributes(cranberry_blue_no_label_no_yolo):
-    cranberry_blue_no_label_no_yolo.generate_fruit_mask(plot=False)
-    assert cranberry_blue_no_label_no_yolo.mask_fruit is not None
-    assert cranberry_blue_no_label_no_yolo.mask_fruit.any()
-    assert cranberry_blue_no_label_no_yolo.mask_locules is None
-    assert cranberry_blue_no_label_no_yolo.contours is None
-    assert cranberry_blue_no_label_no_yolo.fruit_locule_map is None
+    cranberry = cranberry_blue_no_label_no_yolo
+    cranberry.generate_fruit_mask(plot=False)
+    assert cranberry.workspace.mask_fruit is not None
+    assert cranberry.workspace.mask_fruit.any()
+    assert cranberry.workspace.mask_locules is None
+    assert cranberry.workspace.contours is None
+    assert cranberry.workspace.fruit_locule_map is None
 
 # ============================================================================
 # YOLO label-detection path
@@ -195,8 +197,8 @@ def test_create_mask_attributes(cranberry_blue_no_label_no_yolo):
 @pytest.mark.slow
 def test_setup_measurements_attributes(cranberry_blue_full_yolo):
     assert cranberry_blue_full_yolo.label_text
-    assert cranberry_blue_full_yolo._label_roi
-    assert cranberry_blue_full_yolo._ref_roi
+    assert cranberry_blue_full_yolo.workspace.label_roi
+    assert cranberry_blue_full_yolo.workspace.ref_roi
     assert cranberry_blue_full_yolo.px_per_cm
 
 

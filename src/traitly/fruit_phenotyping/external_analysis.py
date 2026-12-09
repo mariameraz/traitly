@@ -276,8 +276,8 @@ class FruitExternalAnalyzer(FruitInternalAnalyzer):
             rescale_factor = rescale_factor,
         )
 
-        if self.fruit_locule_map is not None:
-            n_fruits_detected = len(self.fruit_locule_map)
+        if self.workspace.fruit_locule_map is not None:
+            n_fruits_detected = len(self.workspace.fruit_locule_map)
         else:
             n_fruits_detected = "0"
 
