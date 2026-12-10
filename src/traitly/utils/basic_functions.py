@@ -10,10 +10,9 @@ Most functions operate on BGR NumPy arrays as returned by ``cv2.imread``.
 # ============================================================================
 # STANDARD LIBRARY
 # ============================================================================
-from typing import Optional, List, Tuple, Union, Dict
+from typing import Optional, Tuple
 import os
 from pathlib import Path
-from functools import lru_cache
 
 # ===========================================================================
 # THIRD-PARTY LIBRARIES

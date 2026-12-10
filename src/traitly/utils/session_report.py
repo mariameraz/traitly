@@ -13,7 +13,6 @@ phenotyping pipeline, supporting reproducibility and traceability.
 # ============================================================================
 import json
 from dataclasses import asdict, dataclass, field
-from abc import abstractmethod
 from typing import Any, Dict
 import os
 

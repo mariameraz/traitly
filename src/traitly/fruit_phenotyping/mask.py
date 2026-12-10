@@ -1099,9 +1099,9 @@ def generate_l_channel_histogram(
 
     # Otsu plot
     axes[1].hist(locules,  bins=100, color='tomato',    edgecolor='none',
-                 alpha=0.7, label=f'Locules')
+                 alpha=0.7, label='Locules')
     axes[1].hist(pericarp, bins=100, color='thistle', edgecolor='none',
-                 alpha=0.7, label=f'Pericarp')
+                 alpha=0.7, label='Pericarp')
     axes[1].plot(x, kde_scaled, color="#094A95", linewidth=1.8)
     axes[1].axvline(otsu_adjusted, color='black', linestyle='--',
                     linewidth=1.5, label=f'thresh_min: {otsu_adjusted}')

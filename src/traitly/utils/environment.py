@@ -4,7 +4,6 @@
 # ============================================================================
 from typing import Dict, Optional
 import importlib.metadata
-import sys
 from packaging.requirements import Requirement
 from datetime import datetime
 import platform

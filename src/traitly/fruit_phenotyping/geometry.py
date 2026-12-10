@@ -245,7 +245,7 @@ def rotate_box(
     """
 
     if draw_box and img is None:
-        raise ValueError(f"img must be provided when draw_box=True")
+        raise ValueError("img must be provided when draw_box=True")
 
     # Compute the smallest rotated rectangle that encloses the contour (fruit)
     rotated_rect = cv2.minAreaRect(contour)

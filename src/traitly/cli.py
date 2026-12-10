@@ -21,9 +21,7 @@ Usage
 # ============================================================================
 import argparse
 import sys
-import os
 from pathlib import Path
-import importlib.metadata
 from rich_argparse import RawDescriptionRichHelpFormatter
 
 # ============================================================================

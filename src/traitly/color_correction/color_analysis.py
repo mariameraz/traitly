@@ -3,7 +3,7 @@
 # ============================================================================
 # STANDARD LIBRARY
 # ============================================================================
-from typing import Tuple, Optional, TypedDict, List
+from typing import Tuple, Optional, TypedDict
 import warnings
 import re
 # ============================================================================

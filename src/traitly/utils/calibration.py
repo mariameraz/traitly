@@ -37,7 +37,6 @@ from ultralytics import YOLO
 # ============================================================================
 # INTERNAL IMPORTS
 # ===========================================================================
-from .constants import label_positions, valid_cv2_extensions, valid_extensions
 
 ##############################################################################
 # Calculate px density from physical image dimensions
@@ -327,7 +326,7 @@ def px_cm_density(
         Where ``px_cm`` is ``None`` if no calibration method succeeded
         and ``roi_contours`` is a list of contour arrays or ``None``.
     """
-    logger.info(f"Calculating px per cm ...")
+    logger.info("Calculating px per cm ...")
 
     # Method 1: circle detection via YOLO
     list_circles, img_annotated, roi_boxes = _detect_size_ref_yolo(
@@ -395,7 +394,7 @@ def px_cm_density(
         return (px_cm, img_annotated, None)
 
     # Method 4: no calibration available
-    logger.info(f"No calibration available. Values will be returned in pixels.")
+    logger.info("No calibration available. Values will be returned in pixels.")
     return (None, img_annotated, None)
 
 

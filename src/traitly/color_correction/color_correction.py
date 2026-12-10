@@ -28,11 +28,10 @@ from traitly.utils.validation import (
     _validate_path_exists,
     _validate_color_image,
     _validate_img_suffix,
-    _validate_num_cores,
 )
 
 from traitly.utils.save_results import _save_df, _save_img, _format_output_path
-from traitly.utils.basic_functions import load_img, detect_img_name
+from traitly.utils.basic_functions import load_img
 
 from traitly.color_correction.color_analysis import (
     _detect_color_checker,
