@@ -56,7 +56,11 @@ classifiers = [
 pdf = ["PyMuPDF"]
 app = ["PyMuPDF", "shiny >= 1.7.0"]
 
-dev = ["pytest", "pytest-cov"]
+dev = [
+    "pytest",
+    "pytest-cov",
+    "ruff"
+]
 
 [project.scripts]
 traitly = "traitly.cli:main"
@@ -72,8 +76,6 @@ Demo = "https://huggingface.co/spaces/mariameraz/traitly"
 [tool.hatch.build.targets.wheel]
 packages = ["src/traitly"]
 
-
-
 [tool.hatch.build]
 include = [
     "src/traitly/**",
@@ -87,3 +89,6 @@ testpaths = ["tests"]
 
 [tool.coverage.run]
 source = ["src/traitly"]
+
+[tool.ruff.lint]
+select = ["F"]
