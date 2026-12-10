@@ -17,7 +17,6 @@ from typing import Any, Dict, Optional
 # ============================================================================
 # THIRD-PARTY LIBRARIES
 # ============================================================================
-import cv2
 import numpy as np
 import pandas as pd
 

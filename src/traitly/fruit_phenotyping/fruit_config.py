@@ -18,7 +18,6 @@ from typing import List, Dict, Tuple, Optional, Any
 # ===========================================================================
 import cv2
 import numpy as np
-import pandas as pd
 from dataclasses import dataclass
 
 # ============================================================================
@@ -40,7 +39,6 @@ from .processing import (
     calculate_fruit_centroids,
     precalculate_locules_data,
     get_fruit_contour,
-    get_internal_pericarp_contour,
     calculate_pericarp_thickness_radial
 )
 from .mask import merge_locules_func

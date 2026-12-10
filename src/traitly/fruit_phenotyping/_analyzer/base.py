@@ -18,7 +18,6 @@ import numpy as np
 from traitly.fruit_phenotyping.analysis_parameters import FruitAnalyzerParameters
 from traitly.fruit_phenotyping.mask import create_mask, find_fruits
 from traitly.utils.basic_functions import detect_img_name, load_img
-from traitly.fruit_phenotyping.processing import get_internal_pericarp_contour
 
 from traitly.utils.validation import (
     _validate_color_image,

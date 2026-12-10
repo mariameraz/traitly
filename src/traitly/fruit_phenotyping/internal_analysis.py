@@ -13,12 +13,9 @@ multiprocessing via :func:`_process_internal_image_worker`.
 # STANDARD LIBRARY
 # ============================================================================
 import os
-import sys
 import time
 import warnings
 from datetime import datetime
-from io import StringIO
-from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 import copy
 
@@ -45,13 +42,12 @@ from traitly.fruit_phenotyping._analyzer.helpers import plot_reference_rois
 from traitly.fruit_phenotyping.mask import (
     apply_contrast,
     create_mask_locules,
-    find_fruits,
     generate_l_channel_histogram,
     generate_scatter_plot,
     interactive_mask_editor,
 )
 
-from traitly.fruit_phenotyping.processing import annotate_all_fruits, get_internal_pericarp_contour
+from traitly.fruit_phenotyping.processing import annotate_all_fruits
 
 
 from traitly.utils.manage_params import _get_params, _clean_params
@@ -69,7 +65,6 @@ from traitly.utils.batch import (
 
 from traitly.utils import _save_parameters
 
-from traitly.fruit_phenotyping.analysis_parameters import FruitAnalyzerParameters
 
 from traitly.fruit_phenotyping.results_image import ResultsImage
 

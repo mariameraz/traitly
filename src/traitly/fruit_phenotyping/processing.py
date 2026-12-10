@@ -18,14 +18,12 @@ are ``NaN``.
 # ============================================================================
 from typing import List, Dict, Tuple, Optional
 import math
-import warnings
 
 # ============================================================================
 # THIRD-PARTY LIBRARIES
 # ============================================================================
 import cv2
 import numpy as np
-from scipy.spatial import Delaunay, KDTree
 
 # Internal imports
 from traitly.utils.constants import label_positions
