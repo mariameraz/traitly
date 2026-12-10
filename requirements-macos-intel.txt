@@ -23,7 +23,11 @@
 #
 ########################################################################
 
+--extra-index-url https://download.pytorch.org/whl/cpu
+
 torch==2.2.2
 torchvision==0.17.2
 opencv-contrib-python==4.9.0.80
+pandas>=2.2,<3
+colour-science<0.4.7
 numpy<2
