@@ -27,6 +27,7 @@ from traitly.fruit_phenotyping.internal_analysis import _process_internal_image_
 import traitly.fruit_phenotyping._analyzer.base as base_mod
 from traitly.fruit_phenotyping._analyzer.label import LabelInfo
 from traitly.fruit_phenotyping._analyzer.scale import ScaleInfo
+import traitly.fruit_phenotyping._analyzer.base as base_mod
 
 ##########################################################################
 # Valid cranberry image
@@ -443,7 +444,7 @@ class TestDetectFruitsValidationAndZeroCount:
 def _make_analyzer(monkeypatch, tmp_path):
     """Create an FruitInternalAnalyzer instance"""
     monkeypatch.setattr(
-        internal_analysis_mod, "_validate_path_exists", lambda p: None
+        base_mod, "_validate_path_exists", lambda p: None
     )
     fake_path = tmp_path / "fake.jpg"
     fake_path.touch()
@@ -524,7 +525,7 @@ class TestDetectFruitsBranches:
         c.workspace.mask_fruit = np.ones((10, 10), dtype=np.uint8)
 
         monkeypatch.setattr(
-            internal_analysis_mod,
+            base_mod,
             "find_fruits",
             lambda mask, **kwargs: (["contour1"], fruit_map),
         )
