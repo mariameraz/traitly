@@ -92,14 +92,14 @@ def _process_internal_image_worker(
     config: Dict,
     analyze_morphology: bool,
     analyze_color: bool,
-    output_path: str = None,
+    output_path: Optional[str] = None,
 ) -> Tuple:
     t0 = time.perf_counter()
     try:
         analyzer = FruitInternalAnalyzer(img_path)
         analyzer.load_image(plot=False)
         df_morphology, df_color, error_dict, n_fruits, annotated_img = (
-            analyzer._process_single_file(
+            analyzer.process_single_file(
                 config = config,
                 json_path = None,
                 analyze_morphology = analyze_morphology,
@@ -1294,7 +1294,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
     ##########################################################################################
     # PRocess a single file (needed for analyze_folder)
     ##########################################################################################
-    def _process_single_file(
+    def process_single_file(
         self,
         config: Optional[Dict] = None,
         json_path: Optional[str] = None,

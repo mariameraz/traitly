@@ -130,11 +130,12 @@ class ResultsImage:
             img=self._img_to_save,
             path=self.path,
             output_path=_output_path,
+            base_name=_base_name,
             format=format,
             verbose=output_message,
-            quality=quality,
-            base_name=_base_name,
-        )
+            quality=quality)
+
+
 
     def save_all(
         self,

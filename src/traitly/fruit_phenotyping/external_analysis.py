@@ -65,7 +65,7 @@ def _process_external_image_worker(
         analyzer = FruitExternalAnalyzer(img_path)
         analyzer.load_image(plot = False)
         df_morphology, df_color, error_dict, n_fruits, annotated_img = (
-            analyzer._process_single_file(
+            analyzer.process_single_file(
                 config = config,
                 json_path = None,
                 analyze_morphology = analyze_morphology,
@@ -616,7 +616,7 @@ class FruitExternalAnalyzer(FruitInternalAnalyzer):
         -------
         dict
             Deep copy of ``config`` with internal-only sections and keys removed,
-        safe to pass to :meth:`_process_single_file` or :meth:`analyze_folder`.
+        safe to pass to :meth:`process_single_file` or :meth:`analyze_folder`.
         """
         cfg = copy.deepcopy(config)
         for section in cls._INTERNAL_ONLY_SECTIONS:

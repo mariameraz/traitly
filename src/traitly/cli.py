@@ -208,161 +208,92 @@ def _validate_json(json_str: str) -> str:
 
 
 # ============================================================================
-# Internal analysis
+# Analysis runners
 # ============================================================================
+
+def _run_analyzer(args: argparse.Namespace, analyzer_cls: type, name: str) -> None:
+    """
+    Run an analyzer on a single image or on a folder.
+
+    Instantiates ``analyzer_cls`` with ``args.input`` and dispatches to
+    ``analyze_folder`` when the input is a directory, or to
+    ``process_single_file`` when it is a single image file. Prints an
+    error and calls ``sys.exit(1)`` on failure.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Parsed CLI arguments containing ``input``, ``output``, ``json``,
+        ``num_cores``, ``no_morphology``, and ``no_color``.
+    analyzer_cls : type
+        Analyzer class to instantiate (``FruitInternalAnalyzer`` or
+        ``FruitExternalAnalyzer``).
+    name : str
+        Class name used in error messages.
+    """
+    path = _validate_input(args.input)
+    json_path = _validate_json(args.json)
+
+    try:
+        analyzer = analyzer_cls(str(path))
+    except Exception as e:
+        print(f">> Error initializing {name}: {e}")
+        sys.exit(1)
+
+    analyze_morphology = not args.no_morphology
+    analyze_color = not args.no_color
+
+    try:
+        if path.is_dir():
+            analyzer.analyze_folder(
+                analyze_morphology=analyze_morphology,
+                analyze_color=analyze_color,
+                json_path=json_path,
+                output_path=args.output,
+                num_cores=args.num_cores,
+                verbose=True,
+            )
+            return
+
+        import json as _json
+        config: dict = {}
+        if json_path:
+            with open(json_path, "r", encoding="utf-8") as f:
+                config = _json.load(f) or {}
+
+        analyzer.load_image(plot=False)
+        _, _, err, n_fruits, _ = analyzer.process_single_file(
+            config=config,
+            json_path=None,
+            analyze_morphology=analyze_morphology,
+            analyze_color=analyze_color,
+            save_image=True,
+            output_path=args.output,
+        )
+        if err:
+            print(f">> Error processing image: {err.get('status', 'Unknown error')}")
+            sys.exit(1)
+        print(f"Done. Fruits detected: {n_fruits}")
+
+    except SystemExit:
+        raise
+    except Exception as e:
+        print(f">> Error during {name} analysis: {e}")
+        import traceback
+        traceback.print_exc()
+        sys.exit(1)
 
 def run_internal(args: argparse.Namespace) -> None:
-    """
-    Run the internal fruit analysis pipeline from the CLI.
-
-    Instantiates :class:`~traitly.fruit_phenotyping.internal_analysis.FruitInternalAnalyzer`
-    and dispatches to:
-
-    - :meth:`~traitly.fruit_phenotyping.internal_analysis.FruitInternalAnalyzer.analyze_folder`
-      when ``args.input`` is a directory.
-    - :meth:`~traitly.fruit_phenotyping.internal_analysis.FruitInternalAnalyzer.process_single_file`
-      when ``args.input`` is a single image file.
-
-    Parameters
-    ----------
-    args : argparse.Namespace
-        Parsed CLI arguments containing ``input``, ``output``, ``json``,
-        ``num_cores``, ``no_morphology``, and ``no_color``.
-    """
+    """Run the internal fruit analysis pipeline from the CLI."""
     from traitly.fruit_phenotyping.internal_analysis import FruitInternalAnalyzer
 
-    path     = _validate_input(args.input)
-    json_path = _validate_json(args.json)
-
-    try:
-        analyzer = FruitInternalAnalyzer(str(path))
-    except Exception as e:
-        print(f">> Error initializing FruitInternalAnalyzer: {e}")
-        sys.exit(1)
-
-    analyze_morphology = not args.no_morphology
-    analyze_color      = not args.no_color
-
-    if path.is_dir():
-        try:
-            analyzer.analyze_folder(
-                analyze_morphology=analyze_morphology,
-                analyze_color=analyze_color,
-                json_path=json_path,
-                output_path=args.output,
-                num_cores=args.num_cores,
-                verbose=True,
-            )
-        except Exception as e:
-            print(f">> Error during internal folder analysis: {e}")
-            import traceback; traceback.print_exc()
-            sys.exit(1)
-
-    else:
-        # Single image — process_single_file
-        import json as _json
-        config = {}
-        if json_path:
-            with open(json_path, 'r', encoding='utf-8') as f:
-                config = _json.load(f) or {}
-
-        try:
-            analyzer.load_image(plot=False)
-            df_m, df_c, err, n_fruits, ann_img = analyzer.process_single_file(
-                config=config,
-                json_path=None,
-                analyze_morphology=analyze_morphology,
-                analyze_color=analyze_color,
-                save_image=True,
-                output_path=args.output,
-            )
-            if err:
-                print(f">> Error processing image: {err.get('status', 'Unknown error')}")
-                sys.exit(1)
-            print(f"Done. Fruits detected: {n_fruits}")
-        except Exception as e:
-            print(f">> Error during internal image analysis: {e}")
-            import traceback; traceback.print_exc()
-            sys.exit(1)
-
-
-# ============================================================================
-# External analysis
-# ============================================================================
+    _run_analyzer(args, FruitInternalAnalyzer, "FruitInternalAnalyzer")
 
 def run_external(args: argparse.Namespace) -> None:
-    """
-    Run the external fruit analysis pipeline from the CLI.
-
-    Instantiates :class:`~traitly.fruit_phenotyping.external_analysis.FruitExternalAnalyzer`
-    and dispatches to:
-
-    - :meth:`~traitly.fruit_phenotyping.external_analysis.FruitExternalAnalyzer.analyze_folder`
-      when ``args.input`` is a directory.
-    - :meth:`~traitly.fruit_phenotyping.external_analysis.FruitExternalAnalyzer.process_single_file`
-      when ``args.input`` is a single image file.
-
-    Parameters
-    ----------
-    args : argparse.Namespace
-        Parsed CLI arguments containing ``input``, ``output``, ``json``,
-        ``num_cores``, ``no_morphology``, and ``no_color``.
-    """
+    """Run the external fruit analysis pipeline from the CLI."""
     from traitly.fruit_phenotyping.external_analysis import FruitExternalAnalyzer
 
-    path      = _validate_input(args.input)
-    json_path = _validate_json(args.json)
-
-    try:
-        analyzer = FruitExternalAnalyzer(str(path))
-    except Exception as e:
-        print(f">> Error initializing FruitExternalAnalyzer: {e}")
-        sys.exit(1)
-
-    analyze_morphology = not args.no_morphology
-    analyze_color      = not args.no_color
-
-    if path.is_dir():
-        try:
-            analyzer.analyze_folder(
-                analyze_morphology=analyze_morphology,
-                analyze_color=analyze_color,
-                json_path=json_path,
-                output_path=args.output,
-                num_cores=args.num_cores,
-                verbose=True,
-            )
-        except Exception as e:
-            print(f">> Error during external folder analysis: {e}")
-            import traceback; traceback.print_exc()
-            sys.exit(1)
-
-    else:
-        # Single image
-        import json as _json
-        config = {}
-        if json_path:
-            with open(json_path, 'r', encoding='utf-8') as f:
-                config = _json.load(f) or {}
-
-        try:
-            analyzer.load_image(plot=False)
-            df_m, df_c, err, n_fruits, ann_img = analyzer.process_single_file(
-                config=config,
-                json_path=None,
-                analyze_morphology=analyze_morphology,
-                analyze_color=analyze_color,
-                save_image=True,
-                output_path=args.output,
-            )
-            if err:
-                print(f">> Error processing image: {err.get('status', 'Unknown error')}")
-                sys.exit(1)
-            print(f"Done. Fruits detected: {n_fruits}")
-        except Exception as e:
-            print(f">> Error during external image analysis: {e}")
-            import traceback; traceback.print_exc()
-            sys.exit(1)
+    _run_analyzer(args, FruitExternalAnalyzer, "FruitExternalAnalyzer")
 
 
 # ============================================================================

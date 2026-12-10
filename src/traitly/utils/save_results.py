@@ -69,32 +69,40 @@ def _save_img(
     base_name: Optional[str] = None,
 ) -> None:
     try:
-        if output_path is None or os.path.isdir(str(output_path)):
+        valid_ext = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp"}
+        has_file_ext = (
+            output_path is not None
+            and os.path.splitext(str(output_path))[1].lower() in valid_ext
+        )
+
+        if not has_file_ext:
+            # output_path is None or a directory (existing or not)
             if not path:
                 raise ValueError(
                     "No path provided and no original image reference available"
                 )
             if base_name is None:
                 base_name = os.path.splitext(os.path.basename(path))[0]
-            ext = format.lower() if format else "jpg"
+            ext = (format or "jpg").lower().lstrip(".")
             out_dir = output_path if output_path is not None else os.path.dirname(path)
             output_path = os.path.join(out_dir, f"{base_name}.{ext}")
 
         full_path = _ensure_dir_exists(output_path)
-        format = format or os.path.splitext(full_path)[1][1:].lower()
+        format = (format or os.path.splitext(full_path)[1][1:]).lower()
 
-        if format.lower() in ["jpg", "jpeg"]:
+        if format in ("jpg", "jpeg"):
             cv2.imwrite(full_path, img, [cv2.IMWRITE_JPEG_QUALITY, quality])
-        elif format.lower() == "png":
+        elif format == "png":
             cv2.imwrite(full_path, img, [cv2.IMWRITE_PNG_COMPRESSION, 3])
         else:
-            cv2.imwrite(full_path, img)
+            if not cv2.imwrite(full_path, img):
+                raise ValueError(f"Could not write image: {full_path!r}")
 
         if verbose:
             print(f"– Image saved at: {full_path}")
 
     except Exception as e:
-        raise RuntimeError(f"– Error saving image: {str(e)}")
+        raise RuntimeError(f"– Error saving image: {e}") from e
 
 def _format_output_path(
     input_path: str,
