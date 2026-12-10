@@ -39,9 +39,11 @@ from traitly.fruit_phenotyping._analyzer.base import _BaseFruitAnalyzer
 from traitly.fruit_phenotyping._analyzer.label import detect_label_info
 from traitly.fruit_phenotyping._analyzer.scale import calibrate_scale
 
+from traitly.fruit_phenotyping._analyzer.helpers import plot_reference_rois
+
+
 from traitly.fruit_phenotyping.mask import (
     apply_contrast,
-    create_mask,
     create_mask_locules,
     find_fruits,
     generate_l_channel_histogram,
@@ -64,11 +66,6 @@ from traitly.utils.batch import (
     _config_from_json,
 )
 
-from traitly.utils.validation import (
-    _validate_path_exists,
-    _validate_color_image,
-    _validate_img_suffix,
-)
 
 from traitly.utils import _save_parameters
 
@@ -304,43 +301,13 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         self.workspace.ref_roi = scale.ref_roi
         self._img_copy = scale.annotated_img
 
-
         # Plot
         if plot and self.workspace.ref_roi:
-            h_img, w_img = self.workspace.img.shape[:2]
-            margin = 5  # px
-
-            # Determine orientation and plot size
-            is_portrait = h_img > w_img
-            n = len(self.workspace.ref_roi)
-
-            if is_portrait:
-                nrows, ncols = n, 1
-                figsize = (plot_size[0], plot_size[1] * n)
-            else:
-                nrows, ncols = 1, n
-                figsize = (plot_size[0], plot_size[1])
-
-            plt.figure(figsize=figsize)
-
-            # Plot all the reference boxes detected
-            for i, ref_contour in enumerate(self.workspace.ref_roi, 1):
-                x, y, w, h = cv2.boundingRect(ref_contour)
-                # Add the margin
-                x1 = max(0, x - margin)
-                y1 = max(0, y - margin)
-                x2 = min(w_img, x + w + margin)
-                y2 = min(h_img, y + h + margin)
-
-                roi_ref_img = self._img_copy[y1:y2, x1:x2]
-
-                plt.subplot(nrows, ncols, i)
-                plt.imshow(cv2.cvtColor(roi_ref_img, cv2.COLOR_BGR2RGB))
-                plt.axis("off")
-                plt.title(f"Ref {i}")
-
-            plt.tight_layout()
-            plt.show()
+            plot_reference_rois(
+                self._img_copy,
+                self.workspace.ref_roi,
+                plot_size=plot_size,
+            )
 
         return None
 

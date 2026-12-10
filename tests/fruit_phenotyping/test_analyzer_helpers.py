@@ -1,7 +1,11 @@
 # tests/fruit_phenotyping/_analyzer/test_analyzer_helpers.py
-#
+
 import numpy as np
-from traitly.fruit_phenotyping._analyzer.helpers import _fill_box, draw_detections
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+from traitly.fruit_phenotyping._analyzer.helpers import _fill_box, draw_detections, plot_reference_rois
 
 
 def test_fill_box_basic():
@@ -33,3 +37,23 @@ def test_draw_detections_external_only_skips_locules():
     img = np.zeros((50, 50, 3), dtype=np.uint8)
     contours = [np.array([[[5, 5]], [[40, 5]], [[40, 40]], [[5, 40]]], dtype=np.int32)]
     draw_detections(img, contours, {0: []}, (50, 50)) # it shouldn't give us error
+
+#########################################
+# Plot ref roi in setup_measurements
+#########################################
+
+def _square(x, y, s):
+    return np.array([[[x, y]], [[x + s, y]], [[x + s, y + s]], [[x, y + s]]], dtype=np.int32)
+
+def test_plot_reference_rois_creates_one_subplot_per_box(monkeypatch):
+    monkeypatch.setattr(plt, "show", lambda: None)
+    img = np.zeros((100, 200, 3), dtype=np.uint8)
+    plot_reference_rois(img, [_square(10, 10, 20), _square(100, 30, 20)])
+    assert len(plt.gcf().axes) == 2
+    plt.close("all")
+
+def test_plot_reference_rois_empty_does_nothing(monkeypatch):
+    monkeypatch.setattr(plt, "show", lambda: None)
+    plt.close("all")
+    assert plot_reference_rois(np.zeros((10, 10, 3), np.uint8), []) is None
+    assert plt.get_fignums() == []
