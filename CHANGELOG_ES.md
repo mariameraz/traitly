@@ -32,7 +32,7 @@
   - **Importante**: los nombres anteriores de las columnas de salida ya no
   existen. Los scripts que dependan de ellos deben actualizarse.
 
-- Se eliminó la columna duplicada `locules_total_area` de los resultados de `FruitInternalAnalyzer`: medía lo mismo que `total_locules_area`. Esta última se conserva y se renombra a `locules_total_area` (ver tabla de renombrados), así que el nombre final no cambia para quien usaba el duplicado (reportado por [@Hector-LM])
+- Se eliminó la columna duplicada `locules_total_area` de los resultados de `FruitInternalAnalyzer`: medía lo mismo que `total_locules_area`. Esta última se conserva y se renombra a `locules_total_area` (ver tabla de renombrados), así que el nombre final no cambia para quien usaba el duplicado (reportado por [@Hector-LM]).
   
 - `angular_symmetry()` vuelve a devolver el error angular medio en **radianes**, en lugar de una fracción del espaciado ideal (`2π/n`) introducida en 0.3.0:
   - Al analizar conjuntos con mayor variación en el número de lóculos, se observó que los valores normalizados dependían de `n`: el espaciado ideal se reduce al aumentar `n`, así que un error angular que no escala con él quedaba inflado. Los valores calculados con 0.3.0 no son directamente comparables con esta versión pero se pueden convertir con `valor_nuevo * (2π / n_locules)`.
@@ -205,8 +205,5 @@ Documentación: [https://traitly.readthedocs.io/en/v0.1.0/es/](https://traitly.r
 - Imágenes anotadas, resultados en CSV, reportes de sesión y errores, y archivos de parámetros
 
 
-## Enlaces
-
-### Contribuidores
 [@Hector-LM]: https://github.com/Hector-LM
 [@AlvaroGuerrero]: https://github.com/AlvaroGuerrero
