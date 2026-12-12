@@ -58,18 +58,12 @@ def _save_df(
 
     return True
 
-
-def _save_img(
-    img: np.ndarray,
-    path: Optional[str],
-    output_path: Optional[str] = None,
-    format: Optional[str] = None,
-    verbose: bool = True,
-    quality: int = 95,
-    base_name: Optional[str] = None,
-) -> None:
+def _save_img(img, path, output_path=None, format=None, verbose=True,
+              quality=95, base_name=None):
     try:
         valid_ext = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp"}
+        fmt = (format or "").strip().lower().lstrip(".")
+
         has_file_ext = (
             output_path is not None
             and os.path.splitext(str(output_path))[1].lower() in valid_ext
@@ -78,31 +72,34 @@ def _save_img(
         if not has_file_ext:
             # output_path is None or a directory (existing or not)
             if not path:
-                raise ValueError(
-                    "No path provided and no original image reference available"
-                )
+                raise ValueError("No path provided and no original image reference available")
             if base_name is None:
                 base_name = os.path.splitext(os.path.basename(path))[0]
-            ext = (format or "jpg").lower().lstrip(".")
+            ext = fmt or "jpg"
+            if f".{ext}" not in valid_ext:
+                raise ValueError(
+                    f"Unsupported format {format!r}. Valid: {sorted(e[1:] for e in valid_ext)}"
+                )
             out_dir = output_path if output_path is not None else os.path.dirname(path)
             output_path = os.path.join(out_dir, f"{base_name}.{ext}")
 
         full_path = _ensure_dir_exists(output_path)
-        format = (format or os.path.splitext(full_path)[1][1:]).lower()
+        ext = os.path.splitext(full_path)[1].lower()
+        if ext not in valid_ext:
+            raise ValueError(f"Invalid extension in output path: {full_path!r}")
 
-        if format in ("jpg", "jpeg"):
-            cv2.imwrite(full_path, img, [cv2.IMWRITE_JPEG_QUALITY, quality])
-        elif format == "png":
-            cv2.imwrite(full_path, img, [cv2.IMWRITE_PNG_COMPRESSION, 3])
+        if ext in (".jpg", ".jpeg"):
+            params = [cv2.IMWRITE_JPEG_QUALITY, quality]
+        elif ext == ".png":
+            params = [cv2.IMWRITE_PNG_COMPRESSION, 3]
         else:
-            if not cv2.imwrite(full_path, img):
-                raise ValueError(f"Could not write image: {full_path!r}")
+            params = []
+
+        if not cv2.imwrite(full_path, img, params):
+            raise ValueError(f"Could not write image: {full_path!r}")
 
         if verbose:
             print(f"– Image saved at: {full_path}")
-
-    except Exception as e:
-        raise RuntimeError(f"– Error saving image: {e}") from e
 
 def _format_output_path(
     input_path: str,
