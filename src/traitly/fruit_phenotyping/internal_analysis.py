@@ -1464,7 +1464,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             if save_image and self.results is not None:
                 self.results.save_img(
                     output_path=output_path,
-                    output_message=False,
+                    verbose=False,
                 )
 
         except Exception as e:

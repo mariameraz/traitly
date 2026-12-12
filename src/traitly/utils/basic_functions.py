@@ -265,7 +265,7 @@ def save_img(
     output_path: Optional[str] = None,
     quality: int = 95,
     compression: int = 9,
-    output_message: bool = True,
+    verbose: bool = True,
 ) -> str:
     """
     Save the annotated image to disk.
@@ -284,7 +284,7 @@ def save_img(
         JPEG or WebP compression quality in [0, 100]. Default is 95.
     compression : int, optional
         PNG compression level in [0, 9]. Default is 9.
-    output_message : bool, optional
+    verbose : bool, optional
         If True, print the saved file path. Default is True.
 
     Returns
@@ -330,7 +330,7 @@ def save_img(
     if not success:
         raise IOError(f"Failed to save image to '{output_path}'")
 
-    if output_message:
+    if verbose:
         print(f"Image saved to: {output_path}")
 
     return output_path

@@ -110,7 +110,7 @@ class ResultsImage:
         self,
         output_path: Optional[str] = None,
         format: Optional[str] = None,
-        output_message: bool = True,
+        verbose: bool = True,
         quality: int = 95,
         base_name: Optional[str] = None,
         image_type: str = 'auto',
@@ -132,10 +132,10 @@ class ResultsImage:
             output_path=_output_path,
             base_name=_base_name,
             format=format,
-            verbose=output_message,
-            quality=quality)
-
-
+            verbose=verbose,
+            quality=quality,
+            base_name=_base_name,
+        )
 
     def save_all(
         self,
@@ -143,7 +143,7 @@ class ResultsImage:
         output_dir: Optional[str] = None,
         format: str = "jpg",
         sep: str = ",",
-        output_message: bool = True,
+        verbose: bool = True,
         quality: int = 95,
         image_type: str = 'auto',
     ) -> None:
@@ -167,7 +167,7 @@ class ResultsImage:
             ``'jpg'``.
         sep : str, optional
             Column separator for CSV files. Default is ``','``.
-        output_message : bool, optional
+        verbose : bool, optional
             If True, print each saved file path. Default is True.
         quality : int, optional
             JPEG compression quality in [0, 100]. Default is 95.
@@ -200,7 +200,7 @@ class ResultsImage:
                 path=self.path,
                 output_path=os.path.join(out_dir, name),
                 format=fmt,
-                verbose=output_message,
+                verbose=verbose,
                 quality=quality,
             )
 
@@ -220,7 +220,7 @@ class ResultsImage:
                 os.path.join(out_dir, name),
                 base_name="Morphology",
                 sep=sep,
-                verbose=output_message)
+                verbose=verbose)
 
             # 3. For the color results: ##############################################
             out_dir, name = _format_output_path(
@@ -237,7 +237,7 @@ class ResultsImage:
                 os.path.join(out_dir, name),
                 base_name="Color",
                 sep=sep,
-                verbose=output_message)
+                verbose=verbose)
 
         except Exception as e:
             raise RuntimeError(f"> Error in save_all: {str(e)}")
@@ -278,7 +278,7 @@ class ResultsImage:
         self,
         output_path: Optional[str] = None,
         sep: str = ",",
-        output_message: bool = True,
+        verbose: bool = True,
         data: str = "auto",
         base_name: Optional[str] = None,
     ) -> None:
@@ -302,7 +302,7 @@ class ResultsImage:
             Output path. See above for resolution logic. Default is ``None``.
         sep : str, optional
             Column separator for CSV output. Default is ``','``.
-        output_message : bool, optional
+        verbose : bool, optional
             If True, print each saved file path. Default is True.
         data : str, optional
             Which results to save:
@@ -343,10 +343,10 @@ class ResultsImage:
         mode = (data or "auto").strip().lower()
 
         if mode == "morphology":
-            _save_results(morph_df, pd.DataFrame(), base_path, sep, output_message, require_morph=True)
+            _save_results(morph_df, pd.DataFrame(), base_path, sep, verbose, require_morph=True)
         elif mode == "color":
-            _save_results(pd.DataFrame(), color_df, base_path, sep, output_message, require_color=True)
+            _save_results(pd.DataFrame(), color_df, base_path, sep, verbose, require_color=True)
         elif mode in ("both", "auto"):
-            _save_results(morph_df, color_df, base_path, sep, output_message)
+            _save_results(morph_df, color_df, base_path, sep, verbose)
         else:
             raise ValueError("Data must be one of: 'auto', 'morphology', 'color', 'both'.")
