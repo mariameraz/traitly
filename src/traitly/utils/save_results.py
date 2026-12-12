@@ -6,6 +6,7 @@ import pandas as pd
 import numpy as np
 
 from traitly.utils.basic_functions import detect_img_name
+from traitly.utils.constants import valid_extensions
 
 def _ensure_dir_exists(path: str) -> str:
     """
@@ -60,14 +61,30 @@ def _save_df(
 
 def _save_img(img, path, output_path=None, format=None, verbose=True,
               quality=95, base_name=None):
-    try:
-        valid_ext = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp"}
-        fmt = (format or "").strip().lower().lstrip(".")
+    """
+    Save an image to disk as ``{output_path}/{base_name}.{format}``.
 
-        has_file_ext = (
-            output_path is not None
-            and os.path.splitext(str(output_path))[1].lower() in valid_ext
-        )
+    Parameters
+    ----------
+    path : str or None
+        Original image path. Used to derive the directory (if ``output_path``
+        is None) and the name (if ``base_name`` is None).
+    output_path : str or None
+        Output **directory** (created if missing). If None, the directory of ``path``.
+    format : str or None
+        Image format, with or without dot (default ``'jpg'``).
+    base_name : str or None
+        File name without extension. If None, taken from ``path``.
+    """
+    try:
+        if output_path is not None and os.path.splitext(str(output_path))[1].lower() in valid_extensions:
+            raise ValueError(
+                f"output_path must be a directory, not a file: {str(output_path)!r}. "
+                "Use base_name and format to set the file name."
+            )
+
+        if (output_path is None or base_name is None) and not path:
+            raise ValueError("No path provided and no original image reference available")
 
         if not has_file_ext:
             # output_path is None or a directory (existing or not)
@@ -83,14 +100,17 @@ def _save_img(img, path, output_path=None, format=None, verbose=True,
             out_dir = output_path if output_path is not None else os.path.dirname(path)
             output_path = os.path.join(out_dir, f"{base_name}.{ext}")
 
-        full_path = _ensure_dir_exists(output_path)
-        ext = os.path.splitext(full_path)[1].lower()
-        if ext not in valid_ext:
-            raise ValueError(f"Invalid extension in output path: {full_path!r}")
+        ext = (format or "").strip().lower().lstrip(".") or "jpg"
+        if f".{ext}" not in valid_extensions:
+            raise ValueError(
+                f"Unsupported format {format!r}. Valid: {sorted(e[1:] for e in valid_extensions)}"
+            )
 
-        if ext in (".jpg", ".jpeg"):
+        full_path = _ensure_dir_exists(os.path.join(out_dir, f"{base_name}.{ext}"))
+
+        if ext in ("jpg", "jpeg"):
             params = [cv2.IMWRITE_JPEG_QUALITY, quality]
-        elif ext == ".png":
+        elif ext == "png":
             params = [cv2.IMWRITE_PNG_COMPRESSION, 3]
         else:
             params = []
