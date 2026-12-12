@@ -86,19 +86,9 @@ def _save_img(img, path, output_path=None, format=None, verbose=True,
         if (output_path is None or base_name is None) and not path:
             raise ValueError("No path provided and no original image reference available")
 
-        if not has_file_ext:
-            # output_path is None or a directory (existing or not)
-            if not path:
-                raise ValueError("No path provided and no original image reference available")
-            if base_name is None:
-                base_name = os.path.splitext(os.path.basename(path))[0]
-            ext = fmt or "jpg"
-            if f".{ext}" not in valid_ext:
-                raise ValueError(
-                    f"Unsupported format {format!r}. Valid: {sorted(e[1:] for e in valid_ext)}"
-                )
-            out_dir = output_path if output_path is not None else os.path.dirname(path)
-            output_path = os.path.join(out_dir, f"{base_name}.{ext}")
+        out_dir = output_path if output_path is not None else os.path.dirname(path)
+        if base_name is None:
+            base_name = os.path.splitext(os.path.basename(path))[0]
 
         ext = (format or "").strip().lower().lstrip(".") or "jpg"
         if f".{ext}" not in valid_extensions:
@@ -120,6 +110,9 @@ def _save_img(img, path, output_path=None, format=None, verbose=True,
 
         if verbose:
             print(f"– Image saved at: {full_path}")
+
+    except Exception as e:
+        raise RuntimeError(f"– Error saving image: {e}") from e
 
 def _format_output_path(
     input_path: str,

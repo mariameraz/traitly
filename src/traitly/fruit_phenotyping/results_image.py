@@ -130,7 +130,6 @@ class ResultsImage:
             img=self._img_to_save,
             path=self.path,
             output_path=_output_path,
-            base_name=_base_name,
             format=format,
             verbose=verbose,
             quality=quality,
@@ -202,6 +201,7 @@ class ResultsImage:
                 format=fmt,
                 verbose=verbose,
                 quality=quality,
+                base_name=_base_name,
             )
 
             # 2. For the morphology results: ##############################################
