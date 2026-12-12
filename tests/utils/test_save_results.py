@@ -95,86 +95,59 @@ class TestSaveDf:
 
 # _save_img
 
+# _save_img
 class TestSaveImg:
     def test_default_format_is_jpg(self, tmp_path, img):
-        sr._save_img(img, "in/photo.jpg", output_path=str(tmp_path), base_name="photo_processed", verbose=False)
-        assert (tmp_path / "photo_processed.jpg").exists()
+        sr._save_img(img, str(tmp_path), "photo_processed", verbose=False)
+        assert os.listdir(tmp_path) == ["photo_processed.jpg"]
 
     @pytest.mark.parametrize("fmt", ["png", ".png", "PNG", ".PNG", " png "])
     def test_format_is_normalized(self, tmp_path, img, fmt):
-        sr._save_img(img, "in/photo.jpg", output_path=str(tmp_path), format=fmt,
-                     base_name="out", verbose=False)
-        assert (tmp_path / "out.png").exists()
+        sr._save_img(img, str(tmp_path), "out", format=fmt, verbose=False)
+        assert os.listdir(tmp_path) == ["out.png"]
 
     def test_png_roundtrip_is_lossless(self, tmp_path, img):
-        sr._save_img(img, "in/photo.jpg", output_path=str(tmp_path), format="png",
-                     base_name="out", verbose=False)
-        loaded = cv2.imread(str(tmp_path / "out.png"))
-        np.testing.assert_array_equal(loaded, img)
+        sr._save_img(img, str(tmp_path), "out", format="png", verbose=False)
+        np.testing.assert_array_equal(cv2.imread(str(tmp_path / "out.png")), img)
 
     def test_jpg_quality_affects_file_size(self, tmp_path, img):
-        sr._save_img(img, "p.jpg", output_path=str(tmp_path / "hi"), base_name="a", quality=95, verbose=False)
-        sr._save_img(img, "p.jpg", output_path=str(tmp_path / "lo"), base_name="a", quality=10, verbose=False)
+        sr._save_img(img, str(tmp_path / "hi"), "a", quality=95, verbose=False)
+        sr._save_img(img, str(tmp_path / "lo"), "a", quality=10, verbose=False)
         assert (tmp_path / "lo" / "a.jpg").stat().st_size < (tmp_path / "hi" / "a.jpg").stat().st_size
-
-    def test_file_path_as_output_path_raises(self, tmp_path, img):
-        with pytest.raises(RuntimeError, match="must be a directory"):
-            sr._save_img(img, "p.jpg", output_path=str(tmp_path / "foto.png"), verbose=False)
-        assert not (tmp_path / "foto.png").exists()
-
-    def test_custom_name_via_base_name_and_format(self, tmp_path, img):
-        sr._save_img(img, path=None, output_path=str(tmp_path),
-                     base_name="custom_name", format="png", verbose=False)
-        assert (tmp_path / "custom_name.png").exists()
-
-    def test_output_path_none_uses_input_directory(self, tmp_path, img):
-        src = tmp_path / "photo.jpg"
-        sr._save_img(img, str(src), output_path=None, verbose=False)
-        assert (tmp_path / "photo.jpg").exists()
-
-    def test_base_name_derived_from_input_path(self, tmp_path, img):
-        sr._save_img(img, "somewhere/fruit_01.jpg", output_path=str(tmp_path), verbose=False)
-        assert (tmp_path / "fruit_01.jpg").exists()
 
     def test_creates_output_directory(self, tmp_path, img):
         out_dir = tmp_path / "does" / "not" / "exist"
-        sr._save_img(img, "p.jpg", output_path=str(out_dir), base_name="x", verbose=False)
+        sr._save_img(img, str(out_dir), "x", verbose=False)
         assert (out_dir / "x.jpg").exists()
 
+    @pytest.mark.parametrize("name", ["results_v1.2", "out.xyz", ".temp"])
+    def test_dotted_directory_names_are_directories(self, tmp_path, img, name):
+        sr._save_img(img, str(tmp_path / name), "x", verbose=False)
+        assert (tmp_path / name / "x.jpg").exists()
+
     def test_overwrites_existing_file(self, tmp_path, img):
-        sr._save_img(img, "p.jpg", output_path=str(tmp_path), format="png", base_name="x", verbose=False)
+        sr._save_img(img, str(tmp_path), "x", format="png", verbose=False)
         other = np.zeros_like(img)
-        sr._save_img(other, "p.jpg", output_path=str(tmp_path), format="png", base_name="x", verbose=False)
+        sr._save_img(other, str(tmp_path), "x", format="png", verbose=False)
         np.testing.assert_array_equal(cv2.imread(str(tmp_path / "x.png")), other)
 
     def test_unsupported_format_raises_clear_error(self, tmp_path, img):
         with pytest.raises(RuntimeError, match="Unsupported format"):
-            sr._save_img(img, "p.jpg", output_path=str(tmp_path), format="pdf",
-                         base_name="x", verbose=False)
-
-    def test_no_path_and_no_file_extension_raises(self, tmp_path, img):
-        with pytest.raises(RuntimeError, match="No path provided"):
-            sr._save_img(img, path=None, output_path=str(tmp_path), verbose=False)
+            sr._save_img(img, str(tmp_path), "x", format="pdf", verbose=False)
+        assert os.listdir(tmp_path) == []
 
     def test_imwrite_failure_raises(self, tmp_path, img, monkeypatch):
         monkeypatch.setattr(sr.cv2, "imwrite", lambda *a, **k: False)
         with pytest.raises(RuntimeError, match="Could not write image"):
-            sr._save_img(img, "p.jpg", output_path=str(tmp_path), base_name="x", verbose=False)
+            sr._save_img(img, str(tmp_path), "x", verbose=False)
 
     def test_verbose_prints_path(self, tmp_path, img, capsys):
-        sr._save_img(img, "p.jpg", output_path=str(tmp_path), base_name="x", verbose=True)
+        sr._save_img(img, str(tmp_path), "x", verbose=True)
         assert "Image saved at" in capsys.readouterr().out
 
     def test_not_verbose_is_silent(self, tmp_path, img, capsys):
-        sr._save_img(img, "p.jpg", output_path=str(tmp_path), base_name="x", verbose=False)
+        sr._save_img(img, str(tmp_path), "x", verbose=False)
         assert capsys.readouterr().out == ""
-
-    def test_unknown_extension_is_treated_as_directory(self, tmp_path, img):
-        """Documenta el comportamiento actual: 'out.xyz' no es extensión válida,
-        así que se interpreta como carpeta y la imagen queda dentro."""
-        sr._save_img(img, "p.jpg", output_path=str(tmp_path / "out.xyz"), base_name="x", verbose=False)
-        assert (tmp_path / "out.xyz" / "x.jpg").exists()
-
 
 # _format_output_path
 

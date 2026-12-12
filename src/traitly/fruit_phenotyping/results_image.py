@@ -26,7 +26,8 @@ from traitly.utils.save_results import (
     _save_img,
     _to_df,
     _save_results,
-    _format_output_path
+    _format_output_path,
+    _resolve_output
 
 )
 
@@ -106,141 +107,6 @@ class ResultsImage:
         else:
             raise ValueError("image_type must be 'morphology', 'color', or 'auto'")
 
-    def save_img(
-        self,
-        output_path: Optional[str] = None,
-        format: Optional[str] = None,
-        verbose: bool = True,
-        quality: int = 95,
-        base_name: Optional[str] = None,
-        image_type: str = 'auto',
-        **kwargs,
-    ) -> None:
-        # Decide which image to save
-        self._resolve_img_to_save(image_type = image_type)
-
-        _output_path, _base_name = _format_output_path(
-                                self.path,
-                                base_name = base_name,
-                                suffix = "_processed",
-                                output_path = output_path
-                            )
-
-        _save_img(
-            img=self._img_to_save,
-            path=self.path,
-            output_path=_output_path,
-            format=format,
-            verbose=verbose,
-            quality=quality,
-            base_name=_base_name,
-        )
-
-    def save_all(
-        self,
-        base_name: Optional[str] = None,
-        output_dir: Optional[str] = None,
-        format: str = "jpg",
-        sep: str = ",",
-        verbose: bool = True,
-        quality: int = 95,
-        image_type: str = 'auto',
-    ) -> None:
-        """
-        Save the annotated image, morphology CSV, and color CSV in one call.
-
-        Derives default output paths from :attr:`path` when
-        ``base_name`` or ``output_dir`` are not provided. CSV files are only
-        written when the corresponding result table is non-empty.
-
-        Parameters
-        ----------
-        base_name : str or None, optional
-            Stem used for all output filenames. If ``None``, derived from
-            :attr:`path`. Default is ``None``.
-        output_dir : str or None, optional
-            Directory where all files are saved. If ``None``, derived from
-            :attr:`path`. Default is ``None``.
-        format : str, optional
-            Image format extension for the annotated image. Default is
-            ``'jpg'``.
-        sep : str, optional
-            Column separator for CSV files. Default is ``','``.
-        verbose : bool, optional
-            If True, print each saved file path. Default is True.
-        quality : int, optional
-            JPEG compression quality in [0, 100]. Default is 95.
-
-        Raises
-        ------
-        ValueError
-            If ``base_name`` or ``output_dir`` cannot be determined because
-            :attr:`path` is not set.
-        RuntimeError
-            If any file cannot be saved due to an unexpected error.
-        """
-        try:
-            # ensure result is always in lower characters
-            fmt = format.lower()
-
-            ## 1. Save only one annotated image ##################################
-            # Decide which image to save
-            self._resolve_img_to_save(image_type = image_type)
-            ## annotated image
-            out_dir, name = _format_output_path(
-                input_path=self.path,
-                base_name=base_name,
-                suffix=f"_processed.{fmt}",
-                output_path=output_dir,
-            )
-
-            _save_img(
-                img=self._img_to_save,
-                path=self.path,
-                output_path=os.path.join(out_dir, name),
-                format=fmt,
-                verbose=verbose,
-                quality=quality,
-                base_name=_base_name,
-            )
-
-            # 2. For the morphology results: ##############################################
-
-            ## CSV
-            out_dir, name = _format_output_path(
-                input_path=self.path,
-                base_name=base_name,
-                suffix="_morphology_results.csv",
-                output_path=output_dir,
-            )
-
-            morph_df = self.morphology_results if isinstance(self.morphology_results, pd.DataFrame) else pd.DataFrame(self.morphology_results or {})
-            _save_df(
-                morph_df,
-                os.path.join(out_dir, name),
-                base_name="Morphology",
-                sep=sep,
-                verbose=verbose)
-
-            # 3. For the color results: ##############################################
-            out_dir, name = _format_output_path(
-                input_path=self.path,
-                base_name=base_name,
-                suffix="_color_results.csv",
-                output_path=output_dir,
-            )
-
-            # csv
-            color_df = self.color_results if isinstance(self.color_results, pd.DataFrame) else pd.DataFrame(self.color_results or {})
-            _save_df(
-                color_df,
-                os.path.join(out_dir, name),
-                base_name="Color",
-                sep=sep,
-                verbose=verbose)
-
-        except Exception as e:
-            raise RuntimeError(f"> Error in save_all: {str(e)}")
 
     def _get_base_path(
         self,
@@ -350,3 +216,32 @@ class ResultsImage:
             _save_results(morph_df, color_df, base_path, sep, verbose)
         else:
             raise ValueError("Data must be one of: 'auto', 'morphology', 'color', 'both'.")
+
+    def save_img(self, output_path=None, format=None, verbose=True,
+                 quality=95, base_name=None, image_type='auto'):
+        try:
+            self._resolve_img_to_save(image_type=image_type)
+            out_dir, stem = _resolve_output(self.path, base_name, output_path)
+            _save_img(self._img_to_save, out_dir, f"{stem}_processed",
+                      format=format, verbose=verbose, quality=quality)
+        except Exception as e:
+            raise RuntimeError(f"> Error in save_img: {e}") from e
+
+    def save_all(self, base_name=None, output_dir=None, format="jpg", sep=",",
+                 verbose=True, quality=95, image_type='auto'):
+        try:
+            self._resolve_img_to_save(image_type=image_type)
+            out_dir, stem = _resolve_output(self.path, base_name, output_dir)
+
+            _save_img(self._img_to_save, out_dir, f"{stem}_processed",
+                      format=format, verbose=verbose, quality=quality)
+
+            morph_df = _to_df(self.morphology_results)
+            _save_df(morph_df, os.path.join(out_dir, f"{stem}_morphology_results.csv"),
+                     "Morphology", sep=sep, verbose=verbose)
+
+            color_df = _to_df(self.color_results)
+            _save_df(color_df, os.path.join(out_dir, f"{stem}_color_results.csv"),
+                     "Color", sep=sep, verbose=verbose)
+        except Exception as e:
+            raise RuntimeError(f"> Error in save_all: {e}") from e

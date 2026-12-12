@@ -59,44 +59,15 @@ def _save_df(
 
     return True
 
-def _save_img(img, path, output_path=None, format=None, verbose=True,
-              quality=95, base_name=None):
-    """
-    Save an image to disk as ``{output_path}/{base_name}.{format}``.
-
-    Parameters
-    ----------
-    path : str or None
-        Original image path. Used to derive the directory (if ``output_path``
-        is None) and the name (if ``base_name`` is None).
-    output_path : str or None
-        Output **directory** (created if missing). If None, the directory of ``path``.
-    format : str or None
-        Image format, with or without dot (default ``'jpg'``).
-    base_name : str or None
-        File name without extension. If None, taken from ``path``.
-    """
+def _save_img(img, output_dir, file_stem, format=None, verbose=True, quality=95):
     try:
-        if output_path is not None and os.path.splitext(str(output_path))[1].lower() in valid_extensions:
-            raise ValueError(
-                f"output_path must be a directory, not a file: {str(output_path)!r}. "
-                "Use base_name and format to set the file name."
-            )
-
-        if (output_path is None or base_name is None) and not path:
-            raise ValueError("No path provided and no original image reference available")
-
-        out_dir = output_path if output_path is not None else os.path.dirname(path)
-        if base_name is None:
-            base_name = os.path.splitext(os.path.basename(path))[0]
-
         ext = (format or "").strip().lower().lstrip(".") or "jpg"
         if f".{ext}" not in valid_extensions:
             raise ValueError(
                 f"Unsupported format {format!r}. Valid: {sorted(e[1:] for e in valid_extensions)}"
             )
 
-        full_path = _ensure_dir_exists(os.path.join(out_dir, f"{base_name}.{ext}"))
+        full_path = _ensure_dir_exists(os.path.join(output_dir, f"{file_stem}.{ext}"))
 
         if ext in ("jpg", "jpeg"):
             params = [cv2.IMWRITE_JPEG_QUALITY, quality]
@@ -107,10 +78,8 @@ def _save_img(img, path, output_path=None, format=None, verbose=True,
 
         if not cv2.imwrite(full_path, img, params):
             raise ValueError(f"Could not write image: {full_path!r}")
-
         if verbose:
             print(f"– Image saved at: {full_path}")
-
     except Exception as e:
         raise RuntimeError(f"– Error saving image: {e}") from e
 
@@ -177,3 +146,16 @@ def _save_results(
 
     if not saved_any:
         raise ValueError("No morphology or color results available to save")
+
+
+def _resolve_output(input_path, base_name=None, output_dir=None):
+    """Return (output_dir, stem). No suffixes, no extensions."""
+    if output_dir is None:
+        if not input_path:
+            raise ValueError("No path provided and no original image reference available")
+        output_dir = os.path.dirname(input_path)
+    if base_name is None:
+        if not input_path:
+            raise ValueError("No path provided and no original image reference available")
+        base_name = os.path.splitext(detect_img_name(input_path))[0]
+    return output_dir, base_name
