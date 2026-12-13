@@ -341,7 +341,7 @@ class TestColorOnlyPath:
     def test_save_all_works_with_color_only(self, tmp_path):
         c = self._fresh_cranberry()
         c.analyze_color(plot=False, display_table=False, tissue="OUTER_PERICARP", color_space="rgb")
-        c.results.save_all(output_dir=tmp_path, base_name="color_only")
+        c.results.save_all(output_path=tmp_path, base_name="color_only")
         assert (tmp_path / "color_only_color_results.csv").exists()
 
 class TestWorkerException:

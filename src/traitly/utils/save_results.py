@@ -114,6 +114,18 @@ def _save_img(img, path, output_path=None, format=None, verbose=True,
     except Exception as e:
         raise RuntimeError(f"– Error saving image: {e}") from e
 
+def _resolve_output(input_path, base_name=None, output_dir=None):
+    """Return (output_dir, stem). No suffixes, no extensions."""
+    if output_dir is None:
+        if not input_path:
+            raise ValueError("No path provided and no original image reference available")
+        output_dir = os.path.dirname(input_path)
+    if base_name is None:
+        if not input_path:
+            raise ValueError("No path provided and no original image reference available")
+        base_name = os.path.splitext(detect_img_name(input_path))[0]
+    return output_dir, base_name
+
 def _format_output_path(
     input_path: str,
     base_name: str,
