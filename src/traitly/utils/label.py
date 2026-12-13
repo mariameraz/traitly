@@ -243,8 +243,23 @@ def detect_label_text(
 # Detect QR and extract text
 ##############################################################################
 
-def detect_qr(img_bgr):
-    gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
+def detect_qr(img_path=None, img=None):
+    if img is None and img_path is None:
+        raise ValueError("Either img or img_path must be provided.")
+
+    if img is None:
+        img = cv2.imread(img_path)
+
+    if img is None:
+        raise ValueError(f"Could not load image: {img_path}")
+
+    if img.ndim == 2:
+        gray = img
+    elif img.shape[2] == 4:
+        gray = cv2.cvtColor(img, cv2.COLOR_BGRA2GRAY)
+    else:
+        gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+
     results = zxingcpp.read_barcodes(gray, formats=zxingcpp.BarcodeFormat.QRCode)
     return results[0].text if results else None
 
