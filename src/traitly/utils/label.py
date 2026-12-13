@@ -33,7 +33,7 @@ import cv2
 import numpy as np
 import matplotlib.pyplot as plt
 import easyocr
-
+import zxingcpp
 # ===========================================================================
 # INTERNAL
 # ===========================================================================
@@ -243,90 +243,10 @@ def detect_label_text(
 # Detect QR and extract text
 ##############################################################################
 
-_detector = None
-_WECHAT_AVAILABLE = False
-
-try:
-    _detector = cv2.wechat_qrcode_WeChatQRCode()
-    _WECHAT_AVAILABLE = True
-    logger.debug("WeChat QR detector initialized (no models).")
-except Exception as e:
-    logger.warning("WeChat QR detector unavailable, using classic fallback: %s", e)
-
-def detect_qr(
-    img_path: Optional[str] = None,
-    img: Optional[np.ndarray] = None
-) -> Optional[str]:
-    """
-    Detect and decode a QR code from an image.
-
-    Accepts either a file path or a numpy array (BGR or grayscale).
-
-    Tries, in order: 1. `cv2.wechat_qrcode_WeChatQRCode` (without Caffe models)
-    -> 2. `QRCodeDetector.QRCodeDetector` or -> 3. `QRCodeDetector.QRCodeDetectorCurved` as a classic fallback.
-
-    Parameters
-    ----------
-    img_path : str, optional
-        Path to the image file.
-    img : np.ndarray, optional
-        BGR or grayscale image array. If provided, ``img_path`` is ignored.
-
-    Returns
-    -------
-    str or None
-        Decoded QR text, or None if no QR is detected.
-
-    Raises
-    ------
-    ValueError
-        If neither argument is provided, or if the image cannot be loaded.
-    """
-    # Verify valid input
-    if img is None and img_path is None:
-        raise ValueError("Either img or img_path must be provided.")
-
-    if img is None and img_path is not None:
-        img = cv2.imread(img_path)
-
-    if img is None:
-        raise ValueError(f"Could not load image: {img_path}")
-
-    # 1. Wechat detection
-    if _WECHAT_AVAILABLE:
-        try:
-            texts, _ = _detector.detectAndDecode(img)
-            if texts and texts[0]:
-                logger.debug("QR decoded successfully with WeChat.")
-                return texts[0]  # keep text from the first qr detected
-        except cv2.error as e:
-            logger.warning("WeChat detectAndDecode failed: %s", e)
-
-        logger.debug("WeChat found nothing, trying classic detectAndDecode detector.")
-
-    # 2. Classic fallback if nothing was detected yet
-    if len(img.shape) == 3:
-        gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-    else:
-        gray = img
-
-    detector = cv2.QRCodeDetector()
-    qr_text, _, _ = detector.detectAndDecode(gray)
-
-    # if the previous detection fails, try again with a more robust function
-    if not qr_text and hasattr(detector, "detectAndDecodeCurved"):
-        try:
-            logger.debug("detectAndDecode detector found nothing, trying detectAndDecodeCurved detector instead.")
-            qr_text, _, _ = detector.detectAndDecodeCurved(gray)
-        except cv2.error as e:
-            logger.warning("detectAndDecodeCurved failed: %s", e)
-            qr_text = "" # silent cv2 error message in case detectAndDecodeCurved failed to be imported
-
-    if not qr_text:
-        logger.info("No QR detected in %s", img_path or "<array>")
-
-    return qr_text or None
-
+def detect_qr(img_bgr):
+    gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
+    results = zxingcpp.read_barcodes(gray, formats=zxingcpp.BarcodeFormat.QRCode)
+    return results[0].text if results else None
 
 ##############################################################################
 # Detect label bounding box by contour filtering

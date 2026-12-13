@@ -29,7 +29,8 @@ dependencies = [
   "rich-argparse",
   "ipython",
   "scikit-learn",
-  "colour-science"
+  "colour-science",
+  "zxing-cpp"
 ]
 
 keywords = [
