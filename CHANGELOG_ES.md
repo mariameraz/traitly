@@ -7,13 +7,23 @@
 ### Correcciones
 
 - En la app, los colores de fondo predefinidos y los umbrales de color manuales ahora son **mutuamente excluyentes**. Anteriormente, los umbrales manuales se ignoraban tanto en el análisis External como Internal porque siempre se aplicaba el color de fondo predefinido por defecto (azul) para segmentar el fruto.
+- Los centroides del fruto y de los lóculos (`cx`, `cy` y el centro de cada lóculo) se truncaban a enteros con `int()`, lo que introducía un sesgo de hasta 1 px (en promedio -0.5 px por eje). Ahora se conservan como `float`, como indicaba la documentación.
+- Se corrigió el análisis de una sola imagen desde la CLI: llamaba a `process_single_file`, que solo existía como método privado (`_process_single_file`), y lanzaba `AttributeError`. Ahora el método es público y la lógica de ejecución se comparte entre `FruitInternalAnalyzer` y `FruitExternalAnalyzer`.
+  - **Corrección parcial**: el análisis de una sola imagen desde la CLI aún guarda solo la imagen procesada, pero no los CSV. El análisis por lote funciona correctamente.
 
 ### Cambios
 
 - Ahora `setup_label` siempre detecta la **ROI** de la etiqueta en `FruitInternalAnalyzer` y `FruitExternalAnalyzer` sin importar `detect_label` (usa primero el modelo de YOLO, y `detect_label_box` como fallback).
 - La detección del **texto** de la etiqueta aún es opcional: si `detect_label=False`, no se ejecuta ni la detección QR ni OCR. Con `detect_label=True`, primero se busca el QR, y despues OCR (método más lento) solo si previamente se detectó el ROI de la etiqueta y no se encontró un QR en la imagen.
-- Se encapsulan `setup_calibration` y `setup_label` como métodos privados (`_setup_calibration`, `_setup_label`) en `FruitInternalAnalyzer` para mantener la interfaz mas limpia. Son pasos internos que el pipeline ejecuta automáticamente en `setup_measurements`, por lo que el usuario no necesita llamarlos directamente.
-- En `_setup_label()`, si el lado mayor de la imagen supera los **1300 px**, la imagen se reduce de tamaño antes de ejecutar `detect_qr`. Esto disminuye el tiempo de procesamiento en imágenes grandes.
+- Se aceleró la anotación de imágenes. Antes, `_annotate_fruit` copiaba y combinaba la imagen completa por cada fruto solo para dibujar el fondo semitransparente de la etiqueta. Ahora solo se combina la región de la etiqueta. En una imagen con 25 frutos, `analyze_morphology` pasó de 0.204 s a 0.066 s.
+- La detección de QR ahora usa [zxing-cpp] en lugar del detector de WeChat y `cv2.QRCodeDetector`. Es más rápido y ya no depende de los módulos `wechat_qrcode` de OpenCV. También ahorra problemas de compatiblidad con OpenCV >= 5.0 y versiones anteriores.
+- Se reorganizó la lógica compartida de los analizadores en `traitly.fruit_phenotyping._analyzer`, para simplificar `FruitInternalAnalyzer` y facilitar su lectura y depuración. Los cambios permiten reutilizar el código en `FruitExternalAnalyzer`:
+  - `base.py`: `_BaseFruitAnalyzer` con `load_image`, `generate_fruit_mask` y `detect_fruits` (flujo común del análisis interno y externo)
+  - `label.py`: detección de la ROI y del texto de la etiqueta
+  - `scale.py`: calibración px/cm
+  - `workspace.py`: estado de la imagen compartido entre la clase base y las subclases
+  - `helpers.py`: funciones auxiliares
+- `load_image` ahora lanza `ValueError` si `input_path` está vacío.
   
 #### *Cambios que rompen compatibilidad:*
 
@@ -36,11 +46,15 @@
   
 - `angular_symmetry()` vuelve a devolver el error angular medio en **radianes**, en lugar de una fracción del espaciado ideal (`2π/n`) introducida en 0.3.0:
   - Al analizar conjuntos con mayor variación en el número de lóculos, se observó que los valores normalizados dependían de `n`: el espaciado ideal se reduce al aumentar `n`, así que un error angular que no escala con él quedaba inflado. Los valores calculados con 0.3.0 no son directamente comparables con esta versión pero se pueden convertir con `valor_nuevo * (2π / n_locules)`.
-  
+- El centro de masa del fruto (`cx`, `cy`) ahora se calcula con los píxeles de la máscara que caen dentro de cada contorno, en lugar de los momentos del contorno. Ahora, los huecos de la máscara no cuentan como parte del fruto. Al comparar con PlantCV en un conjunto de imágenes de arándano (cranberry), la distancia promedio entre centros de masa bajó de ~1.1 px a ~0.01 px, y el máximo de ~5.8 px a ~0.4 px.
+  - Cambian `cx` y `cy` (hasta ~5 px en frutos con huecos descentrados) y, ligeramente, las métricas que usan el centroide como origen: `fruit_lobedness`, `outer_pericarp_*_thickness`, `locules_angular_symmetry` y `locules_radial_symmetry`.
+  - Las demás métricas (área, perímetro, solidez, ejes, caja rotada, color) no cambian.
+
 ### Nuevo
 
 - En la app, se añadió `gray` a los colores predeterminados en las pestañas de Internal/External y Background Helper.
-
+- Se agregó `zxing-cpp` como dependencia (detección de QR).
+- Se agregó `ruff` a las dependencias de desarrollo (linting).
 
 ## v0.3.0 - 2026-10-25
 
@@ -207,3 +221,5 @@ Documentación: [https://traitly.readthedocs.io/en/v0.1.0/es/](https://traitly.r
 
 [@Hector-LM]: https://github.com/Hector-LM
 [@AlvaroGuerrero]: https://github.com/AlvaroGuerrero
+
+[zxing-cpp]: https://github.com/zxing-cpp/zxing-cpp

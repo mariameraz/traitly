@@ -7,13 +7,23 @@
 ### Fixed
 
 - In the app, predefined background colors and manual color thresholds are now **mutually exclusive**. Previously, manual thresholds were ignored in both External and Internal analyses because the default predefined background color (blue) was always applied for fruit segmentation.
+- Fruit and locule centroids (`cx`, `cy` and each locule center) were truncated to integers with `int()`, introducing a bias of up to 1 px (on average -0.5 px per axis). They are now kept as `float`, as the documentation stated.
+- Fix single-image analysis from the CLI. It called `process_single_file`, which only existed as a private method (`_process_single_file`), and raised `AttributeError`. The method is now public and the run logic is shared between `FruitInternalAnalyzer` and `FruitExternalAnalyzer`.
+  - **Partial fix**: single-image CLI analysis still saves only the processed image, not the CSV files. Batch analysis works correctly.
 
 ### Changed
 
 - `setup_label` in both `FruitInternalAnalyzer` and `FruitExternalAnalyzer` now always detects the label **ROI** (YOLO model first, `detect_label_box` as fallback), regardless of `detect_label`.
 - Label **text** detection remains optional: with `detect_label=False` neither QR nor OCR runs. With `detect_label=True`, the QR is tried first and OCR (the slowest step) only runs if a ROI was found and the QR returned no text.
-- Encapsulate `setup_calibration` and `setup_label` as private methods (`_setup_calibration`, `_setup_label`) in `FruitInternalAnalyzer` to keep the interface cleaner. They are internal steps that the pipeline runs automatically within `setup_measurements`, so users do not need to call them directly.
-- In `_setup_label()`, if the longest side of the image exceeds **1300 px**, the image is now downscaled before running `detect_qr`. This reduces processing time on large images.
+- Speed up image annotation. Previously, `_annotate_fruit` copied and blended the whole image once per fruit just to draw the semi-transparent label background. Now only the label region is blended. On an image with 25 fruits, `analyze_morphology` went from 0.204 s to 0.066 s.
+- QR detection now uses [zxing-cpp] instead of the WeChat detector and `cv2.QRCodeDetector`. It is faster and no longer depends on OpenCV's `wechat_qrcode` modules, which also avoids compatibility issues between OpenCV >= 5.0 and earlier versions.
+- Move the logic shared by the analyzers into `traitly.fruit_phenotyping._analyzer` to simplify `FruitInternalAnalyzer` and make it easier to read and debug. This also allows the code to be reused by `FruitExternalAnalyzer`:
+  - `base.py`: `_BaseFruitAnalyzer` with `load_image`, `generate_fruit_mask` and `detect_fruits` (common workflow for internal and external analysis)
+  - `label.py`: label ROI and text detection
+  - `scale.py`: px/cm calibration
+  - `workspace.py`: image state shared by the base class and subclasses
+  - `helpers.py`: helper functions
+- `load_image` now raises `ValueError` if `input_path` is empty.
 
 #### *Breaking:*
 
@@ -36,11 +46,15 @@
   
 - `angular_symmetry()` now returns the mean angular error in **radians** again, instead of a fraction of the ideal spacing (`2π/n`) introduced in 0.3.0:
   - When analyzing datasets with greater variation in locule number, normalized values were observed to depend on `n`: the ideal spacing shrinks as `n` grows, so angular error that does not scale with it was inflated. Values computed with 0.3.0 are not directly comparable with this version but can be converted with `new_value * (2π / n_locules)`.
+- The fruit center of mass (`cx`, `cy`) is now computed from the mask pixels that fall inside each contour, instead of the contour moments. Holes in the mask no longer count as part of the fruit. Compared against PlantCV on a set of cranberry images, the median distance between centers of mass dropped from ~1.1 px to ~0.04 px, and the maximum from ~5.8 px to ~0.4 px.
+  - `cx` and `cy` change (up to ~5 px for fruits with off-center holes), and so do, slightly, the metrics that use the centroid as origin: `fruit_lobedness`, `outer_pericarp_*_thickness`, `locules_angular_symmetry` and `locules_radial_symmetry`.
+  - All other metrics (area, perimeter, solidity, axes, rotated box, color) are unchanged.
 
 ### Added
 
 - In the app, include `gray` color in the preset background colors for Internal/External and Backgroud Helper tabs.
-
+- Add `zxing-cpp` as a dependency (QR detection).
+- Add `ruff` to the development dependencies (linting).
 
 ## v0.3.0 - 2026-10-25
 
@@ -203,3 +217,5 @@ Documentation: [https://traitly.readthedocs.io/en/v0.1.0/](https://traitly.readt
 
 [@Hector-LM]: https://github.com/Hector-LM
 [@AlvaroGuerrero]: https://github.com/AlvaroGuerrero
+
+[zxing-cpp]: https://github.com/zxing-cpp/zxing-cpp
