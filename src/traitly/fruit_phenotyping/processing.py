@@ -34,35 +34,35 @@ from traitly.utils.constants import label_positions
 
 def calculate_fruit_centroids(
     contours: List[np.ndarray],
+    mask: Optional[np.ndarray] = None,
+    fruit_ids: Optional[List[int]] = None,
 ) -> List[Optional[Tuple[float, float]]]:
-    """
-    Calculate the centroid of each contour in a list.
+    n = len(contours)
+    centroids = [None] * n
+    ids = range(n) if fruit_ids is None else fruit_ids
 
-    Uses ``cv2.moments`` to compute ``(cx, cy)`` for each contour.
-    Returns ``None`` for contours whose zeroth moment (area) is zero,
-    which occurs for degenerate or empty contours.
+    for i in ids:
+        cnt = contours[i]
 
-    Parameters
-    ----------
-    contours : list of np.ndarray
-        Contours in OpenCV format, as returned by ``cv2.findContours``.
+        if mask is None:
+            M = cv2.moments(cnt)
+            if M["m00"] != 0:
+                centroids[i] = (M["m10"] / M["m00"], M["m01"] / M["m00"])
+            continue
 
-    Returns
-    -------
-    list of tuple of float or None
-        List of length ``len(contours)``. Each entry is a
-        ``(cx, cy)`` centroid tuple, or ``None`` if the contour has
-        zero area.
-    """
-    centroids = []
-    for cnt in contours:
-        M = cv2.moments(cnt)
+        x, y, w, h = cv2.boundingRect(cnt)
+        inside = np.zeros((h, w), dtype=np.uint8)
+        cv2.drawContours(inside, [cnt - [x, y]], -1, 255, -1)
+        roi = cv2.bitwise_and(mask[y:y + h, x:x + w], inside)
+        M = cv2.moments(roi, binaryImage=True)
+
         if M["m00"] != 0:
-            centroids.append((M["m10"] / M["m00"], M["m01"] / M["m00"]))
-        else:
-            centroids.append(None)
+            centroids[i] = (x + M["m10"] / M["m00"], y + M["m01"] / M["m00"])
+        else: # fallback: contour moments
+            M = cv2.moments(cnt)
+            if M["m00"] != 0:
+                centroids[i] = (M["m10"] / M["m00"], M["m01"] / M["m00"])
     return centroids
-
 
 #################################################################################################
 # Precalculate locules data
@@ -118,8 +118,8 @@ def precalculate_locules_data(
         if M["m00"] == 0:
             continue
 
-        cx = int(M["m10"] / M["m00"])
-        cy = int(M["m01"] / M["m00"])
+        cx = M["m10"] / M["m00"]
+        cy = M["m01"] / M["m00"]
 
         area = M['m00']
         perimeter = cv2.arcLength(contour, True)

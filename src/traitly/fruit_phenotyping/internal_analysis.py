@@ -842,6 +842,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             # Image
             img=self._img_copy,
             path=self.input_path,
+            mask=self.workspace.mask_fruit,
             contours=self.workspace.contours,
             fruit_locule_map=self.workspace.fruit_locule_map,
             # Size reference and image metadata

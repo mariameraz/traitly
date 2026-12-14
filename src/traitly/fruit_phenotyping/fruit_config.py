@@ -163,6 +163,7 @@ def analyze_fruits_morphology(
     pericarp_int_color: Tuple[int, int, int] = (0, 240, 240),
     pericarp_int_thickness: int = 2,
     dilation_factor: Optional[float] = None,
+    mask: Optional[np.ndarray] = None,
     **kwargs
 ) -> ResultsImage:
     """
@@ -232,7 +233,11 @@ def analyze_fruits_morphology(
     precomputed_ideals = precompute_ideal_angles(unique_counts)
 
     # Precalculate fruit centroids data
-    fruit_centroids = calculate_fruit_centroids(contours)
+    fruit_centroids = calculate_fruit_centroids(
+        contours,
+        mask=mask,
+        fruit_ids=list(fruit_locule_map.keys()),
+    )
 
     # If present, filter label contour
     items = fruit_locule_map.items()
@@ -537,7 +542,7 @@ def _prepare_fruit_data(
     if fruit_centroid is None:
         return None
 
-    cx, cy = map(int, fruit_centroid)
+    cx, cy = (round(v) for v in fruit_centroid)
     cv2.circle(annotated_img, (cx, cy), config.centroid_fruit_thickness, config.centroid_fruit_color, -1)
 
     return {
