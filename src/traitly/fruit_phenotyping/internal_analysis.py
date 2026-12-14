@@ -921,7 +921,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         # Reorder results table
         _GROUP_ORDER = [
             # Image information
-            ["image_name", "label", "fruit_id", "n_locules", "unit"],
+            ["image_name", "label", "fruit_id", "n_locules", "unit", "cx", "cy"],
             # Fruit morphology
             [
                 "fruit_area",

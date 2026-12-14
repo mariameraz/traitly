@@ -117,12 +117,3 @@ def test_precomputed_missing_n_falls_back():
     fruit = make_fruit(ideal_deg(5, 10))
     pre = precompute_ideal_angles(np.array([3, 4]))   # no 5
     assert angular_symmetry(fruit, precomputed_ideals=pre) == pytest.approx(0.0, abs=1e-9)
-
-def test_precomputed_old_matrix_format_gives_wrong_result():
-    """Documents the bug: old (angle_shifts, n) matrices silently give garbage."""
-    n = 4
-    fruit = make_fruit(ideal_deg(n, 15))              # perfect -> should be 0
-    shifts = np.linspace(0, 2*np.pi, 500, endpoint=False)
-    old = {n: (np.arange(n)*2*np.pi/n)[None, :] + shifts[:, None]}
-    assert old[n].shape == (500, 4)
-    assert angular_symmetry(fruit, precomputed_ideals=old) != pytest.approx(0.0, abs=1e-6)

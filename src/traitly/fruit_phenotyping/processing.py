@@ -58,7 +58,7 @@ def calculate_fruit_centroids(
     for cnt in contours:
         M = cv2.moments(cnt)
         if M["m00"] != 0:
-            centroids.append((int(M["m10"] / M["m00"]), int(M["m01"] / M["m00"])))
+            centroids.append((M["m10"] / M["m00"], M["m01"] / M["m00"]))
         else:
             centroids.append(None)
     return centroids

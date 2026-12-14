@@ -385,6 +385,7 @@ def _analyze_single_fruit_morphology(
         unit,
         config,
         annotated_img,
+        fruit_centroids[fruit_id]
     )
 
     unit_suffix = 'cm2' if unit == 'cm' else 'px2'
@@ -541,7 +542,7 @@ def _prepare_fruit_data(
 
     return {
         'contour': fruit_contour,
-        'centroid': fruit_centroid
+        'centroid': fruit_centroid,
     }
 
 def _calculate_fruit_metrics(
@@ -551,6 +552,7 @@ def _calculate_fruit_metrics(
     unit: str,
     config: FruitConfig,
     annotated_img: np.ndarray,
+    fruit_centroid: int
 ) -> Dict[str, float]:
     """
     Calculate morphological metrics for a fruit contour.
@@ -592,6 +594,9 @@ def _calculate_fruit_metrics(
         ``fruit_minor_axis_{unit}``, ``fruit_box_length_{unit}``,
         ``fruit_box_width_{unit}``, and ``fruit_aspect_ratio``.
     """
+    # Center of mass
+    cx = fruit_centroid[0]
+    cy = fruit_centroid[1]
 
     # Get morphology (returns both _cm and _px keys)
     morphology = get_fruit_morphology(
@@ -641,6 +646,8 @@ def _calculate_fruit_metrics(
 
     return {
         **filtered_metrics,
+        'cx': cx,
+        'cy': cy,
         f'fruit_major_axis_{unit}': major_val,
         f'fruit_minor_axis_{unit}': minor_val,
         f'fruit_box_length_{unit}': box_len_val,
@@ -1081,9 +1088,9 @@ def _calculate_derived_metrics(
 
     outer_pericarp_area = fruit_area - inner_area
     internal_pericarp_area = inner_area - locules_total_area
-
     result = {
     'fruit_compactness': compactness,
+
 
     # Absolute metrics
     f'outer_pericarp_area_{unit_suffix}': outer_pericarp_area,
@@ -1195,21 +1202,15 @@ def _annotate_fruit(
     text_y = max(total_height + config.padding, min(text_y, img_height - config.padding))
 
     # Draw background
-    text_bg_layer = annotated_img.copy()
-    cv2.rectangle(
-        text_bg_layer,
-        (text_x - config.padding, text_y - total_height - config.padding),
-        (text_x + text_width + config.padding, text_y + config.padding),
-        config.label_background_color, -1
-    )
-    cv2.addWeighted(
-        text_bg_layer,
-        0.5,
-        annotated_img,
-        0.5,
-        0,
-        annotated_img
-    )
+    x1 = max(text_x - config.padding, 0)
+    y1 = max(text_y - total_height - config.padding, 0)
+    x2 = min(text_x + text_width + config.padding, img_width)
+    y2 = min(text_y + config.padding, img_height)
+
+    if x2 > x1 and y2 > y1:
+        roi = annotated_img[y1:y2, x1:x2]
+        bg = np.full_like(roi, config.label_background_color)
+        cv2.addWeighted(bg, 0.5, roi, 0.5, 0, dst=roi)
 
     # Draw text
     for i, line in enumerate(text.split('\n')):
