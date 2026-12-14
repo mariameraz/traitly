@@ -22,7 +22,6 @@ from traitly.utils.calibration import px_cm_density
 
 _DEFAULT_DIAMETER_CM = 2.5
 
-
 @dataclass(frozen=True, eq=False)
 class ScaleInfo:
     """
@@ -54,10 +53,12 @@ def calibrate_scale(
     width_cm: Optional[float] = None,
     length_cm: Optional[float] = None,
     diameter_cm: Optional[float] = None,
+    fixed_px_per_cm: Optional[float] = None,
     skip_yolo: bool = False,
     confidence: float = 0.6,
     font_size: int = 3,
     verbose: bool = True,
+
 ) -> ScaleInfo:
     """
     Calculate the pixel-to-centimetre factor of an image.
@@ -85,6 +86,10 @@ def calibrate_scale(
     diameter_cm : float or None, optional
         Known diameter of the reference object. Defaults to 2.5 cm if not
         provided. Only used when the reference is detected.
+    fixed_px_per_cm : float or None, optional
+        Known pixel-to-centimetre factor, used as-is. Useful to apply the
+        same scale to every image in a batch. Cannot be combined with
+        width_cm/length_cm. Default is None.
     skip_yolo : bool, optional
         If True, skip the reference detection. Default is False.
     confidence : float, optional
@@ -107,12 +112,33 @@ def calibrate_scale(
     if (width_cm is not None) != (length_cm is not None):
         raise ValueError("Both width_cm and length_cm are required")
 
+    if width_cm is not None:
+        if width_cm <= 0 or length_cm <= 0:
+            raise ValueError("width_cm and length_cm must be > 0")
+        if length_cm < width_cm:
+            raise ValueError(
+                f"length_cm ({length_cm}) must be greater than or equal to "
+                f"width_cm ({width_cm}). Please swap the values so that length_cm "
+                "refers to the longer side."
+            )
+
+    if fixed_px_per_cm is not None:
+        if fixed_px_per_cm <= 0:
+            raise ValueError("Fixed px_per_cm must be > 0")
+        if width_cm is not None:
+            raise ValueError(
+                "Use either fixed px_per_cm or width_cm/length_cm, not both"
+            )
+
+
     if verbose:
         print("\n" + "=" * 55)
         print("★ REFERENCE SIZE:")
         print("=" * 55)
 
+
     using_default_diameter = diameter_cm is None
+
     if using_default_diameter:
         diameter_cm = _DEFAULT_DIAMETER_CM
 
@@ -121,7 +147,12 @@ def calibrate_scale(
     px_per_cm = None
     ref_roi = None
 
-    if width_cm and length_cm:
+
+    if fixed_px_per_cm is not None:
+        px_per_cm = float(fixed_px_per_cm)
+        if verbose:
+            print("> Size reference detection: SKIPPED (fixed px/cm provided).")
+    elif width_cm and length_cm:
         # 1. Geometric scale from known physical dimensions
         px_per_cm = np.sqrt((w * h) / (width_cm * length_cm))
         if verbose:
@@ -159,6 +190,10 @@ def calibrate_scale(
             print(
                 f"\n        . ݁₊ ⊹ . ݁ ⟡ ݁ px/cm density: {px_per_cm:.2f} ⟡ ݁ . ⊹ ₊ ݁."
             )
+        elif fixed_px_per_cm is not None:
+            print(f"\n> Using provided px/cm: {px_per_cm:.2f}")
+            print("\nNote: If these session parameters are used for batch analysis,")
+            print("        the same px/cm will be applied to all images.")
         else:
             print(
                 "\n        . ݁₊ ⊹ . ݁ ⟡ ݁ Measurements will be returned in PIXEL units ⟡ ݁ . ⊹ ₊ ݁."

@@ -129,6 +129,34 @@ class FruitExternalAnalyzer(FruitInternalAnalyzer):
 
         self.external_features = None
 
+    def find_label(self,
+        detect_text=False,
+        language_label=["es", "en"],
+        skip_qr=False,
+        gpu=False,
+        verbose=True) -> None:
+
+        super().find_label(
+            detect_text = detect_text,
+            language_label = language_label,
+            skip_qr = skip_qr,
+            gpu = gpu,
+            verbose = verbose
+        )
+
+    def calibration(self, plot=False, plot_size=(5, 5), font_size=3,
+                        confidence=0.6, verbose=True, width_cm=None,
+                        length_cm=None, diameter_cm=None, skip_yolo=False,
+                        px_per_cm=None) -> None:
+
+        super().calibration(
+            plot = plot, plot_size = plot_size, font_size = font_size,
+            confidence = confidence, skip_yolo = skip_yolo,
+            length_cm = length_cm, width_cm = width_cm, diameter_cm = diameter_cm,
+            px_per_cm = px_per_cm
+        )
+
+
     def setup_measurements(
         self,
         plot: bool = False,
@@ -651,7 +679,7 @@ class FruitExternalAnalyzer(FruitInternalAnalyzer):
         diameter_cm: Optional[float] = None,
         skip_yolo: Optional[bool] = None,
         skip_qr: Optional[bool] = None,
-        detect_label: Optional[bool] = None,
+        detect_text: Optional[bool] = None,
         confidence: Optional[float] = None,
 
         # generate_fruit_mask
@@ -809,10 +837,16 @@ class FruitExternalAnalyzer(FruitInternalAnalyzer):
             num_cores=num_cores,
         )
 
-        # 2. create config for internal analysis
-        config = copy.deepcopy(config) if config else {}
+        #  create config for internal analysis
+        has_session = bool(json_path) or bool(config)
 
+        config = copy.deepcopy(config) if config else {}
         _config_from_json(json_path, config)
+
+        if not has_session:
+            config["find_label_params"] = {"detect_text": False}
+            config["calibration_params"] = {"skip_yolo": False}
+
 
         def _apply(section: str, mapping: Dict):
             overrides = {k: v for k, v in mapping.items() if v is not None}
@@ -820,14 +854,14 @@ class FruitExternalAnalyzer(FruitInternalAnalyzer):
                 config.setdefault(section, {})
                 config[section].update(overrides)
 
-        _apply(
-            "setup_measurements_params",
-            dict(
-                width_cm=width_cm, length_cm=length_cm, diameter_cm=diameter_cm,
-                skip_yolo=skip_yolo, skip_qr=skip_qr,
-                detect_label=detect_label, confidence=confidence,
-            ),
-        )
+        _apply("find_label_params", dict(
+            skip_qr=skip_qr, detect_text=detect_text,
+        ))
+
+        _apply("calibration_params", dict(
+            width_cm=width_cm, length_cm=length_cm, skip_yolo=skip_yolo,
+            confidence=confidence,
+        ))
 
         _apply("detect_color_checker_params", dict(
             detect_color_checker=detect_color_checker
@@ -880,7 +914,9 @@ class FruitExternalAnalyzer(FruitInternalAnalyzer):
 
         # 4. Sync to self._parameters for session report
         for key in (
-            "setup_measurements_params",
+            "load_image_params",
+            "find_label_params",
+            "calibration_params",
             "generate_fruit_mask_params",
             "detect_color_checker_params",
             "detect_fruits_params",
@@ -954,7 +990,9 @@ class FruitExternalAnalyzer(FruitInternalAnalyzer):
             session_start=session_start,
             parameters=self._parameters,
             param_sections={
-                "SETUP_MEASUREMENTS": "setup_measurements_params",
+                "LOAD_IMAGE": "load_image_params",
+                "FIND_LABEL": "find_label_params",
+                "CALIBRATION": "calibration_params",
                 "GENERATE_FRUIT_MASK": "generate_fruit_mask_params",
                 "DETECT_COLOR_CHECKER": "detect_color_checker_params",
                 "DETECT_FRUITS": "detect_fruits_params",

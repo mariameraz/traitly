@@ -74,11 +74,11 @@ def test_pass_params():
     assert len(df) == 50, f"Expectin 50 fruits detected, but obtain: {len(df)}"
 
 def test_json():
-    json_blue = Path(external_folder_blue) / "cranberry_blue_bg.json"
+    json_blue = Path(external_folder_blue) / "cranberry_blue_bg_parameters.json"
     test_blue = FruitExternalAnalyzer(path = external_folder_blue)
     test_blue.analyze_folder(json_path = json_blue, analyze_color = False)
 
-    json_white = Path(external_folder_white) / "cranberry_white_bg.json"
+    json_white = Path(external_folder_white) / "cranberry_white_bg_parameters.json"
     test_white = FruitExternalAnalyzer(path = external_folder_white)
     test_white.analyze_folder(json_path = json_white, analyze_morphology = False)
 

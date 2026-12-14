@@ -137,6 +137,7 @@ def detect_label_info(
     skip_qr: bool = False,
     known_text: Optional[str] = None,
     verbose: bool = True,
+    deprecated: bool = False
 ) -> LabelInfo:
     """
     Detect the label region and, optionally, its text.
@@ -187,7 +188,11 @@ def detect_label_info(
     # 2. Text is optional
     if not detect_text:
         if verbose:
-            print("> Label text detection: SKIPPED (detect_label=False)")
+            if deprecated:
+                print("> Label text detection: SKIPPED (detect_label=False)")
+            else:
+                print("> Label text detection: SKIPPED (detect_text=False)")
+
         return LabelInfo(_NO_TEXT, roi)
 
     # 3. Reuse text that was already detected

@@ -13,17 +13,17 @@
 
 ### Cambios
 
-- Ahora `setup_label` siempre detecta la **ROI** de la etiqueta en `FruitInternalAnalyzer` y `FruitExternalAnalyzer` sin importar `detect_label` (usa primero el modelo de YOLO, y `detect_label_box` como fallback).
-- La detección del **texto** de la etiqueta aún es opcional: si `detect_label=False`, no se ejecuta ni la detección QR ni OCR. Con `detect_label=True`, primero se busca el QR, y despues OCR (método más lento) solo si previamente se detectó el ROI de la etiqueta y no se encontró un QR en la imagen.
+- Ahora `find_label` siempre detecta la **ROI** de la etiqueta en `FruitInternalAnalyzer` y `FruitExternalAnalyzer` sin importar `detect_text` (usa primero el modelo de YOLO, y `detect_label_box` como fallback).
+- La detección del **texto** de la etiqueta aún es opcional: si `detect_text=False`, no se ejecuta ni la detección QR ni OCR. Con `detect_text=True`, primero se busca el QR, y despues OCR (método más lento) solo si previamente se detectó el ROI de la etiqueta y no se encontró un QR en la imagen.
 - Se aceleró la anotación de imágenes. Antes, `_annotate_fruit` copiaba y combinaba la imagen completa por cada fruto solo para dibujar el fondo semitransparente de la etiqueta. Ahora solo se combina la región de la etiqueta. En una imagen con 25 frutos, `analyze_morphology` pasó de 0.204 s a 0.066 s.
 - La detección de QR ahora usa [zxing-cpp] en lugar del detector de WeChat y `cv2.QRCodeDetector`. Es más rápido y ya no depende de los módulos `wechat_qrcode` de OpenCV. También ahorra problemas de compatiblidad con OpenCV >= 5.0 y versiones anteriores.
-- Se reorganizó la lógica compartida de los analizadores en `traitly.fruit_phenotyping._analyzer`, para simplificar `FruitInternalAnalyzer` y facilitar su lectura y depuración. Los cambios permiten reutilizar el código en `FruitExternalAnalyzer`:
-  - `base.py`: `_BaseFruitAnalyzer` con `load_image`, `generate_fruit_mask` y `detect_fruits` (flujo común del análisis interno y externo)
-  - `label.py`: detección de la ROI y del texto de la etiqueta
-  - `scale.py`: calibración px/cm
-  - `workspace.py`: estado de la imagen compartido entre la clase base y las subclases
-  - `helpers.py`: funciones auxiliares
+- Se reorganizó la lógica compartida de los analizadores en `traitly.fruit_phenotyping._analyzer`, para simplificar `FruitInternalAnalyzer` y facilitar su lectura y depuración. Los cambios permiten reutilizar el código en `FruitExternalAnalyzer`.
 - `load_image` ahora lanza `ValueError` si `input_path` está vacío.
+- `setup_measurements()` se divide en dos métodos independientes en `FruitInternalAnalyzer`:
+  - `find_label()`: detecta la ROI de la etiqueta y, si `detect_text=True`, también su texto (QR primero, OCR después). Recibe `language_label`, `skip_qr`, `gpu` y `verbose`.
+  - `calibration()`: calcula el factor px/cm, ya sea a partir de `width_cm` y `length_cm`, de un `px_per_cm` conocido, o detectando la referencia de tamaño con YOLO. Recibe `diameter_cm`, `skip_yolo`, `confidence`, `font_size`, `plot`, `plot_size` y `verbose`.
+- En el análisis por lote (`analyze_folder`), `find_label` y `calibration` ahora son pasos opcionales: solo se ejecutan si sus parámetros están en la configuración o en el JSON. Antes, la etiqueta se detectaba siempre.
+
   
 #### *Cambios que rompen compatibilidad:*
 
@@ -55,6 +55,15 @@
 - En la app, se añadió `gray` a los colores predeterminados en las pestañas de Internal/External y Background Helper.
 - Se agregó `zxing-cpp` como dependencia (detección de QR).
 - Se agregó `ruff` a las dependencias de desarrollo (linting).
+- Se añadieron `find_label()` y `calibration()` a `FruitInternalAnalyzer`, que dividen la lógica de `setup_measurements()`:
+  - `find_label()`: detecta la ROI de la etiqueta y, si `detect_text=True`, también su texto (QR primero, OCR después).
+  - `calibration()`: calcula el factor px/cm a partir de `width_cm` y `length_cm`, de un `px_per_cm` conocido, o detectando la referencia de tamaño con YOLO.
+- `calibration()` acepta `px_per_cm` para aplicar una escala conocida sin detectar la referencia. Es útil para analizar un lote con el mismo px/cm.
+
+
+### Obsoleto
+
+- `setup_measurements()` está obsoleto y se eliminará en una versión futura. Emite un `DeprecationWarning`; mientras tanto sigue funcionando y llama a la lógica nueva. Remplazarlo por `find_label()` y `calibration()`.
 
 ## [v0.3.0] - 2026-10-25
 

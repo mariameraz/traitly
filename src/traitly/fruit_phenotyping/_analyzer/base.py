@@ -87,6 +87,11 @@ class _BaseFruitAnalyzer:
 
         _validate_img_suffix(Path(self.input_path))
 
+        if self._is_metadata_saved:
+            self._parameters.load_image_params = {
+                "x": x, "y": y, "w": w, "h": h
+            }
+
         img = load_img(
             self.input_path,
             plot=plot,

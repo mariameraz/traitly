@@ -185,10 +185,66 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         # analyze_morphology / analyze_color
         self._is_morphology_results = None
 
+    def find_label(self,
+        detect_text=False,
+        language_label=["es", "en"],
+        skip_qr=False,
+        gpu=False,
+        verbose=True) -> None:
+        """Detect the label ROI and, optionally, its text (QR first, then OCR)."""
+        if self.workspace.img is None:
+            raise ValueError("No image loaded. Run load_image() first.")
+
+        if self._is_metadata_saved:
+            self._parameters.find_label_params.update({
+                "detect_text": detect_text, "language_label": language_label,
+                "skip_qr": skip_qr, "gpu": gpu,
+            })
+
+        label = detect_label_info(
+            self.workspace.img, detect_text=detect_text, languages=language_label,
+            gpu=gpu, skip_qr=skip_qr, known_text=self.label_text, verbose=verbose,
+        )
+        self.label_text = label.text
+        self.workspace.label_roi = label.roi
+
+        return None
+
+    def calibration(self, plot=False, plot_size=(5, 5), font_size=3,
+                        confidence=0.6, verbose=True, width_cm=None,
+                        length_cm=None, diameter_cm=None, skip_yolo=False,
+                        px_per_cm=None) -> None:
+        """Compute the px/cm scale (known px/cm, known area, or size reference)."""
+        if self.workspace.img is None:
+            raise ValueError("No image loaded. Run load_image() first.")
+
+        if self._is_metadata_saved:
+            self._parameters.calibration_params.update({
+                "width_cm": width_cm, "length_cm": length_cm,
+                "diameter_cm": diameter_cm, "skip_yolo": skip_yolo,
+                "confidence": confidence, "font_size": font_size,
+                "px_per_cm": px_per_cm,
+            })
+
+        scale = calibrate_scale(
+            self.workspace.img, width_cm=width_cm, length_cm=length_cm,
+            diameter_cm=diameter_cm, fixed_px_per_cm=px_per_cm,
+            skip_yolo=skip_yolo, confidence=confidence,
+            font_size=font_size, verbose=verbose,
+        )
+        self.px_per_cm = scale.px_per_cm
+        self.workspace.ref_roi = scale.ref_roi
+        self._img_copy = scale.annotated_img
+
+        if plot and self.workspace.ref_roi:
+            plot_reference_rois(self._img_copy, self.workspace.ref_roi, plot_size=plot_size)
+
+        return None
+
     ##########################################################################################
     # Wrapper: label + size reference detection
     ##########################################################################################
-    def setup_measurements(
+    def _setup_measurements(
         self,
         plot: bool = False,
         font_size: int = 3,
@@ -254,19 +310,19 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             raise ValueError("No image loaded. Run load_img() first.")
         metadata = self._is_metadata_saved
 
-        if metadata:
-            self._parameters.setup_measurements_params = {
-                "width_cm": width_cm,
-                "length_cm": length_cm,
-                "diameter_cm": diameter_cm,
-                "skip_yolo": skip_yolo,
-                "skip_qr": skip_qr,
-                "detect_label": detect_label,
-                "language_label": language_label,
-                "confidence": confidence,
-                "gpu": gpu,
-                "font_size": font_size,
-            }
+        # if metadata:
+        #     self._parameters.setup_measurements_params = {
+        #         "width_cm": width_cm,
+        #         "length_cm": length_cm,
+        #         "diameter_cm": diameter_cm,
+        #         "skip_yolo": skip_yolo,
+        #         "skip_qr": skip_qr,
+        #         "detect_label": detect_label,
+        #         "language_label": language_label,
+        #         "confidence": confidence,
+        #         "gpu": gpu,
+        #         "font_size": font_size,
+        #     }
 
         # 1) label
         label = detect_label_info(
@@ -277,6 +333,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             skip_qr=skip_qr,
             known_text=self.label_text,
             verbose=verbose,
+            deprecated=True
         )
         self.label_text = label.text
         self.workspace.label_roi = label.roi
@@ -305,6 +362,27 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             )
 
         return None
+
+    def setup_measurements(self, plot=False, font_size=3, confidence=0.6,
+                           detect_label=False, verbose=True, plot_size=(5, 5),
+                           language_label=["es", "en"], width_cm=None,
+                           length_cm=None, diameter_cm=None, gpu=False,
+                           skip_qr=False, skip_yolo=False) -> None:
+        """
+        .. deprecated:: 0.4.0
+            Use :meth:`label` and :meth:`calibration` instead.
+        """
+        warnings.warn(
+            "°‧ 𓆝 𓆟 𓆞 ·｡ setup_measurements() is deprecated and will be removed in a future "
+            "version  °‧ 𓆝 𓆟 𓆞 ·｡ . Use find_label() and calibration() instead.",
+            DeprecationWarning, stacklevel=2,
+        )
+        self._setup_measurements(
+            plot=plot, font_size=font_size, confidence=confidence,
+            detect_label=detect_label, verbose=verbose, plot_size=plot_size,
+            language_label=language_label, width_cm=width_cm, length_cm=length_cm,
+            diameter_cm=diameter_cm, gpu=gpu, skip_qr=skip_qr, skip_yolo=skip_yolo,
+        )
 
     ##########################################################################################
     #
@@ -1365,13 +1443,41 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
 
         # Run every step and cath errors (if any)
         try:
-            # 1. setup_measurements
-            try:
-                self.setup_measurements(
-                    verbose=False, **_clean_params(_get_params(config, "setup_measurements_params"))
-                )
-            except Exception as e:
-                raise RuntimeError(f"[setup_measurements] {e}")
+            # Load image (reload only if there is a saved crop, or nothing is loaded yet)
+            li = _get_params(config, "load_image_params")
+            if li or self.workspace.img is None:
+                try:
+                    self.load_image(plot=False, **_clean_params(li))
+                except Exception as e:
+                    raise RuntimeError(f"[load_image] {e}")
+
+            # Find label (optional: only if it was run when the parameters were saved)
+            fl = _get_params(config, "find_label_params")
+            if fl:
+                try:
+                    self.find_label(
+                        verbose=False, **_clean_params(fl)
+                    )
+                except Exception as e:
+                    raise RuntimeError(f"[find_label] {e}")
+
+            # Calibrate scale (optional: only if it was run when the parameters were saved)
+            cal = _get_params(config, "calibration_params")
+            if cal:
+                try:
+                    self.calibration(
+                        verbose=False, **_clean_params(cal)
+                    )
+                except Exception as e:
+                    raise RuntimeError(f"[calibration] {e}")
+
+            # # 1. setup_measurements
+            # try:
+            #     self.setup_measurements(
+            #         verbose=False, **_clean_params(_get_params(config, "setup_measurements_params"))
+            #     )
+            # except Exception as e:
+            #     raise RuntimeError(f"[setup_measurements] {e}")
 
             # opt: detect_color_checker
 
@@ -1382,7 +1488,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
                 except Exception as e:
                     raise RuntimeError(f"[detect_color_checker] {e}")
 
-            # 2. generate_fruit_mask
+            # generate_fruit_mask
             try:
                 self.generate_fruit_mask(
                     plot=False, **_clean_params(_get_params(config, "generate_fruit_mask_params"))
@@ -1391,7 +1497,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
                 raise RuntimeError(f"[generate_fruit_mask] {e}")
 
 
-            # 3. enhance_locule_contrast (optional)
+            # enhance_locule_contrast (optional)
             elc = _get_params(config, "enhance_locule_contrast_params")
             if elc:
                 try:
@@ -1399,7 +1505,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
                 except Exception as e:
                     raise RuntimeError(f"[enhance_locule_contrast] {e}")
 
-                # 4. generate_locule_mask (only if enhance was run)
+                # generate_locule_mask (only if enhance was run)
                 glm = _get_params(config, "generate_locule_mask_params")
                 if glm:
                     try:
@@ -1407,7 +1513,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
                     except Exception as e:
                         raise RuntimeError(f"[generate_locule_mask] {e}")
 
-            # 5. detect_fruits
+            # detect_fruits
             try:
                 self.detect_fruits(
                     verbose=False, **_clean_params(_get_params(config, "detect_fruits_params"))
@@ -1422,7 +1528,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
 
             n_fruits = len(self.workspace.fruit_locule_map)
 
-            # 6. analyze_morphology
+            # analyze_morphology
             if analyze_morphology:
                 try:
                     self.analyze_morphology(
@@ -1439,7 +1545,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
                 except Exception as e:
                     raise RuntimeError(f"[analyze_morphology] {e}")
 
-            # 7. analyze_color
+            # analyze_color
             if analyze_color:
                 try:
                     self.analyze_color(
@@ -1454,14 +1560,14 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
                 except Exception as e:
                     raise RuntimeError(f"[analyze_color] {e}")
 
-            # 8. Get annotated image
+            # Get annotated image
             if self.results is not None:
                 if analyze_morphology:
                     annotated_img = self.results.morphology_image
                 else:
                     annotated_img = self.results.color_image
 
-            # 9. Save image if requested
+            # Save image if requested
             if save_image and self.results is not None:
                 self.results.save_img(
                     output_path=output_path,
@@ -1493,7 +1599,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         diameter_cm: Optional[float] = None,
         skip_yolo: Optional[bool] = None,
         skip_qr: Optional[bool] = None,
-        detect_label: Optional[bool] = None,
+        detect_text: Optional[bool] = None,
         confidence: Optional[float] = None,
         # detect color card
         detect_color_checker: Optional[bool] = None,
@@ -1591,11 +1697,21 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
                 config.setdefault(section, {})
                 config[section].update(overrides)
 
-        _apply("setup_measurements_params", dict(
-            width_cm=width_cm, length_cm=length_cm, diameter_cm=diameter_cm,
-            skip_yolo=skip_yolo, skip_qr=skip_qr, detect_label=detect_label,
+
+        _apply("find_label_params", dict(
+            skip_qr=skip_qr, detect_text=detect_text,
+        ))
+
+        _apply("calibration_params", dict(
+            width_cm=width_cm, length_cm=length_cm, skip_yolo=skip_yolo,
             confidence=confidence,
         ))
+
+        # _apply("setup_measurements_params", dict(
+        #     width_cm=width_cm, length_cm=length_cm, diameter_cm=diameter_cm,
+        #     skip_yolo=skip_yolo, skip_qr=skip_qr,
+        #     confidence=confidence,
+        # ))
 
         _apply("detect_color_checker_params", dict(
             detect_color_checker=detect_color_checker
@@ -1646,7 +1762,9 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
 
         # 3. Syncronize config to self._parameters for the session report
         for key in (
-            "setup_measurements_params", "detect_color_checker_params",
+            "load_image_params",
+            "find_label_params", "calibration_params",
+            "detect_color_checker_params",
             "generate_fruit_mask_params",
             "enhance_locule_contrast_params", "generate_locule_mask_params",
             "detect_fruits_params", "analyze_morphology_params", "analyze_color_params",
@@ -1717,6 +1835,9 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             session_start=session_start,
             parameters=self._parameters,
             param_sections={
+                "LOAD_IMAGE": "load_image_params",
+                "FIND_LABEL": "find_label_params",
+                "CALIBRATION": "calibration_params",
                 "SETUP_MEASUREMENTS": "setup_measurements_params",
                 "DETECT_COLOR_CHECKER": "detect_color_checker_params",
                 "GENERATE_FRUIT_MASK": "generate_fruit_mask_params",

@@ -4,6 +4,7 @@
 
 ## [v0.4.0] - Unreleased
 
+
 ### Fixed
 
 - In the app, predefined background colors and manual color thresholds are now **mutually exclusive**. Previously, manual thresholds were ignored in both External and Internal analyses because the default predefined background color (blue) was always applied for fruit segmentation.
@@ -13,8 +14,8 @@
 
 ### Changed
 
-- `setup_label` in both `FruitInternalAnalyzer` and `FruitExternalAnalyzer` now always detects the label **ROI** (YOLO model first, `detect_label_box` as fallback), regardless of `detect_label`.
-- Label **text** detection remains optional: with `detect_label=False` neither QR nor OCR runs. With `detect_label=True`, the QR is tried first and OCR (the slowest step) only runs if a ROI was found and the QR returned no text.
+- `find_label` in both `FruitInternalAnalyzer` and `FruitExternalAnalyzer` now always detects the label **ROI** (YOLO model first, `detect_label_box` as fallback), regardless of `detect_text`.
+- Label **text** detection remains optional: with `detect_text=False` neither QR nor OCR runs. With `detect_text=True`, the QR is tried first and OCR (the slowest step) only runs if a ROI was found and the QR returned no text.
 - Speed up image annotation. Previously, `_annotate_fruit` copied and blended the whole image once per fruit just to draw the semi-transparent label background. Now only the label region is blended. On an image with 25 fruits, `analyze_morphology` went from 0.204 s to 0.066 s.
 - QR detection now uses [zxing-cpp] instead of the WeChat detector and `cv2.QRCodeDetector`. It is faster and no longer depends on OpenCV's `wechat_qrcode` modules, which also avoids compatibility issues between OpenCV >= 5.0 and earlier versions.
 - Move the logic shared by the analyzers into `traitly.fruit_phenotyping._analyzer` to simplify `FruitInternalAnalyzer` and make it easier to read and debug. This also allows the code to be reused by `FruitExternalAnalyzer`:
@@ -24,6 +25,10 @@
   - `workspace.py`: image state shared by the base class and subclasses
   - `helpers.py`: helper functions
 - `load_image` now raises `ValueError` if `input_path` is empty.
+- Split `setup_measurements()` into two independent methods in `FruitInternalAnalyzer`:
+  - `find_label()`: detects the label ROI and, with `detect_text=True`, also its text (QR first, then OCR). Takes `language_label`, `skip_qr`, `gpu` and `verbose`.
+  - `calibration()`: computes the px/cm factor from `width_cm` and `length_cm`, from a known `px_per_cm`, or by detecting the size reference with YOLO. Takes `diameter_cm`, `skip_yolo`, `confidence`, `font_size`, `plot`, `plot_size` and `verbose`.
+- In batch analysis (`analyze_folder`), `find_label` and `calibration` are now optional steps: they only run if their parameters are present in the configuration or JSON. Previously, the label was always detected.
 
 #### *Breaking:*
 
@@ -46,15 +51,23 @@
   
 - `angular_symmetry()` now returns the mean angular error in **radians** again, instead of a fraction of the ideal spacing (`2π/n`) introduced in 0.3.0:
   - When analyzing datasets with greater variation in locule number, normalized values were observed to depend on `n`: the ideal spacing shrinks as `n` grows, so angular error that does not scale with it was inflated. Values computed with 0.3.0 are not directly comparable with this version but can be converted with `new_value * (2π / n_locules)`.
-- The fruit center of mass (`cx`, `cy`) is now computed from the mask pixels that fall inside each contour, instead of the contour moments. Holes in the mask no longer count as part of the fruit. Compared against PlantCV on a set of cranberry images, the median distance between centers of mass dropped from ~1.1 px to ~0.04 px, and the maximum from ~5.8 px to ~0.4 px.
-  - `cx` and `cy` change (up to ~5 px for fruits with off-center holes), and so do, slightly, the metrics that use the centroid as origin: `fruit_lobedness`, `outer_pericarp_*_thickness`, `locules_angular_symmetry` and `locules_radial_symmetry`.
-  - All other metrics (area, perimeter, solidity, axes, rotated box, color) are unchanged.
+- The fruit center of mass (`cx`, `cy`) is now computed from the mask pixels that fall inside each contour, instead of the contour moments. Holes in the mask no longer count as part of the fruit. 
 
 ### Added
 
 - In the app, include `gray` color in the preset background colors for Internal/External and Backgroud Helper tabs.
 - Add `zxing-cpp` as a dependency (QR detection).
 - Add `ruff` to the development dependencies (linting).
+- Add `find_label()` and `calibration()` to `FruitInternalAnalyzer`, splitting the logic of `setup_measurements()`:
+  - `find_label()`: detects the label ROI and, with `detect_text=True`, also its text (QR first, then OCR).
+  - `calibration()`: computes the px/cm factor from `width_cm` and `length_cm`, from a known `px_per_cm`, or by detecting the size reference with YOLO.
+- `calibration()` accepts `px_per_cm` to apply a known scale without detecting the reference. Useful for batches that share the same px/cm.
+
+
+### Deprecated
+
+- `setup_measurements()` is deprecated and will be removed in a future version. It emits a `DeprecationWarning` and still works by calling the new logic. Replace it with `find_label()` and `calibration()`:
+
 
 ## [v0.3.0] - 2026-10-25
 
