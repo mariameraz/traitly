@@ -2,7 +2,7 @@
 
 *All notable changes to Traitly are documented here:*
 
-## 0.4.0 - Unreleased
+## [v0.4.0] - Unreleased
 
 ### Fixed
 
@@ -56,7 +56,7 @@
 - Add `zxing-cpp` as a dependency (QR detection).
 - Add `ruff` to the development dependencies (linting).
 
-## v0.3.0 - 2026-10-25
+## [v0.3.0] - 2026-10-25
 
 Documentation: [https://traitly.readthedocs.io/en/v0.3.0/](https://traitly.readthedocs.io/en/v0.3.0/)
 
@@ -84,7 +84,7 @@ Documentation: [https://traitly.readthedocs.io/en/v0.3.0/](https://traitly.readt
 - Add `background_color="gray"` to the predefined color thresholds in `generate_fruit_mask()` for both `FruitInternalAnalyzer` and `FruitExternalAnalyzer`
 - Allow configurable scalers in color correction by accepting scaler names as strings: `'minmax'`, `'robust'`, `'maxabs'` and '`standard'`
 
-## v0.2.2 - 2026-10-06
+## [v0.2.2] - 2026-10-06
 
 Quick patch release.
 
@@ -96,7 +96,7 @@ Documentation: unchanged from [v0.2.0](https://traitly.readthedocs.io/en/v0.2.0/
     - Affected versions: `0.2.0` and `0.2.1`. Upgrading to `0.2.2` is recommended.
 
 
-## v0.2.1 - 2026-10-06
+## [v0.2.1] - 2026-10-06
 
 Documentation: unchanged from [v0.2.0](https://traitly.readthedocs.io/en/v0.2.0/)
 
@@ -104,7 +104,7 @@ Documentation: unchanged from [v0.2.0](https://traitly.readthedocs.io/en/v0.2.0/
 - `apply_color_correction` raised an error because `PolynomialFeatures` was not imported, which is required for the regression step.
 
 
-## v0.2.0 - 2026-10-05
+## [v0.2.0] - 2026-10-05
 
 Documentation: [https://traitly.readthedocs.io/en/v0.2.0/](https://traitly.readthedocs.io/en/v0.2.0/)
 
@@ -139,7 +139,7 @@ Documentation: [https://traitly.readthedocs.io/en/v0.2.0/](https://traitly.readt
 
 ---
 
-## v0.1.2 – 2026-05-18
+## [v0.1.2] – 2026-05-18
 
 Documentation: [https://traitly.readthedocs.io/en/v0.1.2/](https://traitly.readthedocs.io/en/v0.1.2/)
 
@@ -163,7 +163,7 @@ Documentation: [https://traitly.readthedocs.io/en/v0.1.2/](https://traitly.readt
 
 
 
-## v0.1.1 – 2026-05-04
+## [v0.1.1] – 2026-05-04
 
 Documentation: [https://traitly.readthedocs.io/en/v0.1.1/](https://traitly.readthedocs.io/en/v0.1.1/)
 
@@ -192,7 +192,7 @@ Documentation: [https://traitly.readthedocs.io/en/v0.1.1/](https://traitly.readt
 - Pin dependency versions
 
 
-## v0.1.0 — 2026-04-07
+## [v0.1.0] — 2026-04-07
 
 Initial release.
 
@@ -219,3 +219,12 @@ Documentation: [https://traitly.readthedocs.io/en/v0.1.0/](https://traitly.readt
 [@AlvaroGuerrero]: https://github.com/AlvaroGuerrero
 
 [zxing-cpp]: https://github.com/zxing-cpp/zxing-cpp
+
+[v0.4.0]: https://github.com/mariameraz/traitly/compare/v0.3.0...HEAD
+[v0.3.0]: https://github.com/mariameraz/traitly/compare/v0.2.2...v0.3.0
+[v0.2.2]: https://github.com/mariameraz/traitly/compare/v0.2.1...v0.2.2
+[v0.2.1]: https://github.com/mariameraz/traitly/compare/v0.2.0...v0.2.1
+[v0.2.0]: https://github.com/mariameraz/traitly/compare/v0.1.2...v0.2.0
+[v0.1.2]: https://github.com/mariameraz/traitly/compare/v0.1.1...v0.1.2
+[v0.1.1]: https://github.com/mariameraz/traitly/compare/v0.1.0...v0.1.1
+[v0.1.0]: https://github.com/mariameraz/traitly/releases/tag/v0.1.0

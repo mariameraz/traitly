@@ -2,7 +2,7 @@
 
 *Todos los cambios significativos de Traitly están documentados aquí.*
 
-## 0.4.0 - En desarrollo
+## [v0.4.0] - En desarrollo
 
 ### Correcciones
 
@@ -56,7 +56,7 @@
 - Se agregó `zxing-cpp` como dependencia (detección de QR).
 - Se agregó `ruff` a las dependencias de desarrollo (linting).
 
-## v0.3.0 - 2026-10-25
+## [v0.3.0] - 2026-10-25
 
 Documentación: [https://traitly.readthedocs.io/en/v0.3.0/es/](https://traitly.readthedocs.io/en/v0.3.0/es/)
 
@@ -88,7 +88,7 @@ Documentación: [https://traitly.readthedocs.io/en/v0.3.0/es/](https://traitly.r
 
 
 
-## v0.2.2 - 2026-10-06
+## [v0.2.2] - 2026-10-06
 
 Documentación: sin cambios respecto a [v0.2.0](https://traitly.readthedocs.io/en/v0.2.0/es/)
 
@@ -101,7 +101,7 @@ Parche rápido
     - Versiones afectadas: `0.2.0` y `0.2.1`. Recomendamos actualizar a `0.2.2`. 
 
 
-## v0.2.1 - 2026-10-06
+## [v0.2.1] - 2026-10-06
 
 Documentación: sin cambios respecto a [v0.2.0](https://traitly.readthedocs.io/en/v0.2.0/es/)
 
@@ -109,7 +109,7 @@ Documentación: sin cambios respecto a [v0.2.0](https://traitly.readthedocs.io/e
 - `apply_color_correction` regresa error porque `PolynomialFeatures` no estaba siendo importado, y es necesario para la parte de la regresión polinomial.
 
 
-## v0.2.0 – 2026-10-05
+## [v0.2.0] – 2026-10-05
 
 Documentación: [https://traitly.readthedocs.io/en/v0.2.0/es/](https://traitly.readthedocs.io/en/v0.2.0/es/)
 
@@ -145,7 +145,7 @@ Documentación: [https://traitly.readthedocs.io/en/v0.2.0/es/](https://traitly.r
 - Se añadió el nuevo módulo `traitly.color_correction` con la clase `ColorCorrection` para corregir el color de imágenes o carpetas completas utilizando una tarjeta Macbeth Color Checker (24 parches)
 
 
-## v0.1.2 – 2026-05-18
+## [v0.1.2] – 2026-05-18
 
 Documentación: [https://traitly.readthedocs.io/en/v0.1.2/es/](https://traitly.readthedocs.io/en/v0.1.2/es/)
 
@@ -168,7 +168,7 @@ Documentación: [https://traitly.readthedocs.io/en/v0.1.2/es/](https://traitly.r
   - Se añadió `detectAndDecodeCurved` como alternativa cuando la función estandar `detectAndDecode` falla
 
 
-## v0.1.1 – 2026-05-04
+## [v0.1.1] – 2026-05-04
 
 Documentación: [https://traitly.readthedocs.io/en/v0.1.1/es/](https://traitly.readthedocs.io/en/v0.1.1/es/)
 
@@ -197,7 +197,7 @@ Documentación: [https://traitly.readthedocs.io/en/v0.1.1/es/](https://traitly.r
 - Se fijaron las versiones de las dependencias
 
 
-## v0.1.0 – 2026-04-07
+## [v0.1.0] – 2026-04-07
 Lanzamiento inicial.
 
 Documentación: [https://traitly.readthedocs.io/en/v0.1.0/es/](https://traitly.readthedocs.io/en/v0.1.0/es/)
@@ -223,3 +223,12 @@ Documentación: [https://traitly.readthedocs.io/en/v0.1.0/es/](https://traitly.r
 [@AlvaroGuerrero]: https://github.com/AlvaroGuerrero
 
 [zxing-cpp]: https://github.com/zxing-cpp/zxing-cpp
+
+[v0.4.0]: https://github.com/mariameraz/traitly/compare/v0.3.0...HEAD
+[v0.3.0]: https://github.com/mariameraz/traitly/compare/v0.2.2...v0.3.0
+[v0.2.2]: https://github.com/mariameraz/traitly/compare/v0.2.1...v0.2.2
+[v0.2.1]: https://github.com/mariameraz/traitly/compare/v0.2.0...v0.2.1
+[v0.2.0]: https://github.com/mariameraz/traitly/compare/v0.1.2...v0.2.0
+[v0.1.2]: https://github.com/mariameraz/traitly/compare/v0.1.1...v0.1.2
+[v0.1.1]: https://github.com/mariameraz/traitly/compare/v0.1.0...v0.1.1
+[v0.1.0]: https://github.com/mariameraz/traitly/releases/tag/v0.1.0
