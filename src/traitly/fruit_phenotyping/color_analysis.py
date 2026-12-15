@@ -476,6 +476,7 @@ def analyze_all_fruits_color(img: np.ndarray,
                 loc_contour[:, :, 0] -= x
                 loc_contour[:, :, 1] -= y
                 cv2.drawContours(mask_locules, [loc_contour], -1, 255, cv2.FILLED)
+            mask_locules[roi_mask > 0] = 0  # drop the 1-px tissue ring
 
             # Only save the results if 'locules' is required (e.g., tissue = 'all' or tissue = 'locules')
             if 'locules' in tissues_to_extract:

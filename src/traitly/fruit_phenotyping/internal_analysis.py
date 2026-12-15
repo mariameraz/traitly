@@ -921,6 +921,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             img=self._img_copy,
             path=self.input_path,
             mask=self.workspace.mask_fruit,
+            locule_mask=self.workspace.active_mask,
             contours=self.workspace.contours,
             fruit_locule_map=self.workspace.fruit_locule_map,
             # Size reference and image metadata
@@ -1471,15 +1472,6 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
                 except Exception as e:
                     raise RuntimeError(f"[calibration] {e}")
 
-            # # 1. setup_measurements
-            # try:
-            #     self.setup_measurements(
-            #         verbose=False, **_clean_params(_get_params(config, "setup_measurements_params"))
-            #     )
-            # except Exception as e:
-            #     raise RuntimeError(f"[setup_measurements] {e}")
-
-            # opt: detect_color_checker
 
             elc = _get_params(config, "detect_color_checker_params")
             if elc:
@@ -1704,14 +1696,8 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
 
         _apply("calibration_params", dict(
             width_cm=width_cm, length_cm=length_cm, skip_yolo=skip_yolo,
-            confidence=confidence,
+            confidence=confidence, diameter_cm = diameter_cm,
         ))
-
-        # _apply("setup_measurements_params", dict(
-        #     width_cm=width_cm, length_cm=length_cm, diameter_cm=diameter_cm,
-        #     skip_yolo=skip_yolo, skip_qr=skip_qr,
-        #     confidence=confidence,
-        # ))
 
         _apply("detect_color_checker_params", dict(
             detect_color_checker=detect_color_checker

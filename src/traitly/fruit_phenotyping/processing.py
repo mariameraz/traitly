@@ -72,6 +72,7 @@ def precalculate_locules_data(
     contours: List[np.ndarray],
     locules: List[int],
     fruit_centroid: Tuple[float, float],
+    mask: Optional[np.ndarray] = None,
 ) -> List[Dict]:
     """
     Precalculate geometric properties for a set of locule contours.
@@ -91,6 +92,9 @@ def precalculate_locules_data(
     fruit_centroid : tuple of float
         ``(cx, cy)`` centroid of the parent fruit, used as the origin
         for polar coordinate computation.
+    mask : np.ndarray or None, optional
+        Binary mask with locules as holes (0). If given, locule areas are
+        exact pixel counts; otherwise the polygon area (Green) is used.
 
     Returns
     -------
@@ -121,7 +125,9 @@ def precalculate_locules_data(
         cx = M["m10"] / M["m00"]
         cy = M["m01"] / M["m00"]
 
-        area = M['m00']
+        area_poly = M['m00'] # from the contour (Green's theorem)
+        area = locule_pixel_area(contour, mask) if mask is not None else area_poly
+
         perimeter = cv2.arcLength(contour, True)
 
         dx, dy = cx - cx_ref, cy - cy_ref
@@ -129,14 +135,14 @@ def precalculate_locules_data(
         radius = math.hypot(dx, dy)
 
         if perimeter > 0:
-            circularity = (4 * np.pi * area) / (perimeter ** 2)
+            circularity = (4 * np.pi * area_poly) / (perimeter ** 2) # using area from polygon
         else:
             circularity = np.nan
 
         locules_data.append({
             'contour_id': locule,
             'centroid': (cx, cy),
-            'area': area, #px
+            'area': area, #px (pixel count if mask provided)
             'perimeter': perimeter, #px
             'contour': contour,
             'polar_coord': (angle, radius),
@@ -514,7 +520,8 @@ def get_internal_pericarp_area(
     if draw_inner_pericarp:
         cv2.drawContours(img, [hull], -1, contour_color, contour_thickness)
 
-    area_px2 = cv2.contourArea(hull)
+    #area_px2 = cv2.contourArea(hull)
+    area_px2 = contour_pixel_area(hull)
 
     if px_per_cm is not None and isinstance(px_per_cm, (int, float)) and px_per_cm > 0:
         area_cm2 = area_px2 / (px_per_cm ** 2)
@@ -728,3 +735,23 @@ def annotate_all_fruits(
             )
 
         sequential_id += 1
+
+
+
+
+def contour_pixel_area(contour: np.ndarray) -> int:
+    """Pixels inside the filled contour (boundary included)."""
+    x, y, w, h = cv2.boundingRect(contour)
+    roi = np.zeros((h, w), dtype=np.uint8)
+    cv2.drawContours(roi, [contour - [x, y]], -1, 255, cv2.FILLED)
+    return int(cv2.countNonZero(roi))
+
+
+def locule_pixel_area(contour: np.ndarray, mask: np.ndarray) -> int:
+    """Exact hole pixels: filled locule contour AND mask == 0."""
+    x, y, w, h = cv2.boundingRect(contour)
+    roi = np.zeros((h, w), dtype=np.uint8)
+    cv2.drawContours(roi, [contour - [x, y]], -1, 255, cv2.FILLED)
+    m = mask[y:y + h, x:x + w]
+    roi = roi[:m.shape[0], :m.shape[1]] # safe if contour touches the border
+    return int(np.count_nonzero((roi > 0) & (m == 0)))

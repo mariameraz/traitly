@@ -164,6 +164,7 @@ def analyze_fruits_morphology(
     pericarp_int_thickness: int = 2,
     dilation_factor: Optional[float] = None,
     mask: Optional[np.ndarray] = None,
+    locule_mask: Optional[np.ndarray] = None,
     **kwargs
 ) -> ResultsImage:
     """
@@ -270,7 +271,8 @@ def analyze_fruits_morphology(
                 pericarp_int_color = pericarp_int_color,
                 pericarp_int_thickness = pericarp_int_thickness,
                 is_locule = is_locule,
-                dilation_factor = dilation_factor
+                dilation_factor = dilation_factor,
+                locule_mask = locule_mask,
             )
 
             if result is not None:
@@ -315,6 +317,7 @@ def _analyze_single_fruit_morphology(
     pericarp_int_color: Tuple[int, int, int] = (0, 240, 240),
     pericarp_int_thickness: int = 2,
     dilation_factor: Optional[float] = None,
+    locule_mask: Optional[float] = None,
 ) -> Optional[Dict[str, Any]]:
     """
     Analyze a single fruit and return its morphological metrics.
@@ -404,7 +407,8 @@ def _analyze_single_fruit_morphology(
             annotated_img,
             px_per_cm,
             config,
-            unit
+            unit,
+            locule_mask = locule_mask
         )
 
         # 4. Calculate pericarp metrics
@@ -668,6 +672,7 @@ def _process_locules(
     px_per_cm: Optional[float],
     config: FruitConfig,
     unit: str,
+    locule_mask: Optional[np.ndarray] = None,
 ) -> Dict[str, Any]:
     """
     Filter, optionally merge, and characterize locules for a single fruit.
@@ -720,7 +725,7 @@ def _process_locules(
     """
 
     # Precalculate locule data
-    locules_data = precalculate_locules_data(contours, locules, fruit_centroid)
+    locules_data = precalculate_locules_data(contours, locules, fruit_centroid, mask = locule_mask)
 
     # Filter by area
     if config.max_locule_area is None:

@@ -153,7 +153,7 @@ class FruitExternalAnalyzer(FruitInternalAnalyzer):
             plot = plot, plot_size = plot_size, font_size = font_size,
             confidence = confidence, skip_yolo = skip_yolo,
             length_cm = length_cm, width_cm = width_cm, diameter_cm = diameter_cm,
-            px_per_cm = px_per_cm
+            px_per_cm = px_per_cm, verbose = verbose
         )
 
 
@@ -859,8 +859,8 @@ class FruitExternalAnalyzer(FruitInternalAnalyzer):
         ))
 
         _apply("calibration_params", dict(
-            width_cm=width_cm, length_cm=length_cm, skip_yolo=skip_yolo,
-            confidence=confidence,
+            width_cm=width_cm, length_cm=length_cm, diameter_cm = diameter_cm,
+            skip_yolo=skip_yolo, confidence=confidence
         ))
 
         _apply("detect_color_checker_params", dict(

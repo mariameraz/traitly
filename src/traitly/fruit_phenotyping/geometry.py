@@ -25,7 +25,7 @@ from scipy.spatial.distance import pdist, squareform
 # ============================================================================
 # INTERNAL IMPORTS
 # ===========================================================================
-from .processing import get_fruit_contour
+from .processing import get_fruit_contour, contour_pixel_area
 
 #################################################################################################
 # Calculate minor axis (fruit width/length approximation)
@@ -354,7 +354,7 @@ def get_fruit_morphology(
         # Apply contour transformation according to specified mode
         transformed_contour = get_fruit_contour(
             contours=[contour],  # Pass as list with single element
-            fruit_id=0,          # Index 0 since there's only one contour
+            fruit_id=0, # Index 0 since there's only one contour
             contour_mode=contour_mode,
         epsilon=epsilon
         )
@@ -370,7 +370,8 @@ def get_fruit_morphology(
         }
 
     # Calculate area and perimeter on transformed contour
-    area_px = cv2.contourArea(transformed_contour)
+    area_px = contour_pixel_area(transformed_contour) # pixel count
+    area_poly = cv2.contourArea(transformed_contour) # for circularity calculation
     perimeter_px = cv2.arcLength(transformed_contour, True)
 
     # Single validation check
@@ -393,7 +394,7 @@ def get_fruit_morphology(
         perimeter_val = perimeter_px
 
     # Calculate shape metrics using transformed contour
-    circularity = (4 * np.pi * area_px) / (perimeter_px ** 2) if perimeter_px > 0 else np.nan
+    circularity = (4 * np.pi * area_poly) / (perimeter_px ** 2) if perimeter_px > 0 else np.nan
 
     # Reuse hull if contour_mode is 'hull'
     if contour_mode == 'hull':
@@ -405,10 +406,21 @@ def get_fruit_morphology(
         hull_perimeter_px = cv2.arcLength(hull, True)
         hull_area_px = cv2.contourArea(hull)
 
-    solidity = area_px / hull_area_px if hull_area_px > 0 else np.nan
+    # Solidity and convexity are always against the RAW contour, independent of contour_mode
+    # Otherwise, we always have 1 for both (hull vs hull)
+    raw_hull = cv2.convexHull(contour)
+    raw_area_px = contour_pixel_area(contour)
+    raw_hull_area_px = contour_pixel_area(raw_hull)
+    raw_perimeter_px = cv2.arcLength(contour, True)
+
+    solidity = raw_area_px / raw_hull_area_px if raw_hull_area_px > 0 else np.nan
+    convexity = (cv2.arcLength(raw_hull, True) / raw_perimeter_px
+                    if raw_perimeter_px > 0 else np.nan)
+
+    #solidity = area_px / hull_area_px if hull_area_px > 0 else np.nan
 
     # Convexity
-    convexity = hull_perimeter_px / perimeter_px if perimeter_px > 0 else np.nan
+    #convexity = hull_perimeter_px / perimeter_px if perimeter_px > 0 else np.nan
 
     return {
         f'fruit_area_{unit_area}': float(area_val),
