@@ -75,41 +75,41 @@ class TestCreateMask:
     def test_invalid_background_color_raises(self):
         """valid colors: 'white', 'blue' and 'black' """
         img = make_hsv_image()
-        with pytest.raises(RuntimeError):
+        with pytest.raises(ValueError):
             mask.create_mask(img, background_color='purple', plot=False)
 
     def test_non_ndarray_input_raises(self):
-        with pytest.raises(RuntimeError):
+        with pytest.raises(TypeError):
             mask.create_mask([[1, 2, 3]], plot=False)
 
     def test_wrong_channel_count_raises(self):
         img = np.zeros((50, 50), dtype=np.uint8)  # 2D, not 3-channel
-        with pytest.raises(RuntimeError):
+        with pytest.raises(ValueError):
             mask.create_mask(img, plot=False)
 
     def test_wrong_dtype_raises(self):
         img = np.zeros((50, 50, 3), dtype=np.float32)
-        with pytest.raises(RuntimeError):
+        with pytest.raises(ValueError):
             mask.create_mask(img, plot=False)
 
     def test_even_kernel_open_raises(self):
         img = make_hsv_image()
-        with pytest.raises(RuntimeError):
+        with pytest.raises(ValueError):
             mask.create_mask(img, kernel_open=4, plot=False)
 
     def test_canny_only_one_bound_raises(self):
         img = make_hsv_image()
-        with pytest.raises(RuntimeError):
+        with pytest.raises(ValueError):
             mask.create_mask(img, canny_min=50, plot=False)
 
     def test_canny_min_greater_than_max_raises(self):
         img = make_hsv_image()
-        with pytest.raises(RuntimeError):
+        with pytest.raises(ValueError):
             mask.create_mask(img, canny_min=200, canny_max=100, plot=False)
 
     def test_lower_greater_than_upper_raises(self):
         img = make_hsv_image()
-        with pytest.raises(RuntimeError):
+        with pytest.raises(ValueError):
             mask.create_mask(img, lower_hsv=(100, 100, 100),
                               upper_hsv=(10, 10, 10), plot=False)
 
@@ -558,45 +558,44 @@ class TestCreateMaskExtraValidation:
 
     def test_invalid_n_iteration_raises(self):
         img = make_hsv_image()
-        with pytest.raises(RuntimeError):
+        with pytest.raises(ValueError):
             mask.create_mask(img, n_iteration=0, plot=False)
 
     def test_even_kernel_close_raises(self):
         img = make_hsv_image()
-        with pytest.raises(RuntimeError):
+        with pytest.raises(ValueError):
             mask.create_mask(img, kernel_close=4, plot=False)
 
     def test_even_kernel_blur_raises(self):
         img = make_hsv_image()
-        with pytest.raises(RuntimeError):
+        with pytest.raises(ValueError):
             mask.create_mask(img, kernel_blur=4, plot=False)
 
     def test_non_integer_canny_bounds_raises(self):
         img = make_hsv_image()
-        with pytest.raises(RuntimeError):
+        with pytest.raises(ValueError):
             mask.create_mask(img, canny_min=10.5, canny_max=100, plot=False)
 
     def test_lower_hsv_wrong_shape_raises(self):
         img = make_hsv_image()
-        with pytest.raises(RuntimeError):
+        with pytest.raises(ValueError):
             mask.create_mask(img, lower_hsv=(0, 0), plot=False)
 
     def test_upper_hsv_wrong_shape_raises(self):
         img = make_hsv_image()
-        with pytest.raises(RuntimeError):
+        with pytest.raises(ValueError):
             mask.create_mask(img, upper_hsv=(180, 250), plot=False)
 
-    def test_generic_exception_is_wrapped_as_runtime_error(self, monkeypatch):
-        """Any unexpected (non cv2.error) exception raised inside the try
-        block should be wrapped into a RuntimeError with 'Unexpected error'."""
-        img = make_hsv_image()
+def test_generic_exception_propagates(monkeypatch):
+    """A ValueError from a helper propagates unchanged."""
+    img = make_hsv_image()
 
-        def boom(*args, **kwargs):
-            raise ValueError("boom")
+    def boom(*args, **kwargs):
+        raise ValueError("boom")
 
-        monkeypatch.setattr(mask, "fill_holes_to_mask", boom)
-        with pytest.raises(RuntimeError, match="Unexpected error"):
-            mask.create_mask(img, fill_holes=True, plot=False)
+    monkeypatch.setattr(mask, "fill_holes_to_mask", boom)
+    with pytest.raises(ValueError, match="boom"):
+        mask.create_mask(img, fill_holes=True, plot=False)
 
 # ===========================================================================
 # create_mask_locules: optional branches (otsu, kernel_open/close/blur,
@@ -688,7 +687,7 @@ class TestCreateMaskErrorWrapping:
             return None
 
         monkeypatch.setattr(mask.cv2, "inRange", fake_inrange)
-        with pytest.raises(RuntimeError):
+        with pytest.raises(ValueError):
             mask.create_mask(img, plot=False)
 
 

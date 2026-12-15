@@ -78,6 +78,27 @@ def test_skip_yolo():
     assert "fruit_area_px2" in df.columns
     assert "fruit_perimeter_px" in df.columns
 
+def test_morphology_cumulative_internal_areas_equal_fruit_area(cranberry_valid):
+    df = cranberry_valid.results.morphology_results
+
+    cum_area = (
+        df["outer_pericarp_area_cm2"]
+        + df["internal_flesh_area_cm2"]
+        + df["locules_total_area_cm2"] )
+    fruit_area = df["fruit_area_cm2"]
+    diff = (fruit_area - cum_area).abs()
+
+    failing = diff[diff > 1e-3] # to mitigate round effect
+    if not failing.empty:
+        report = df.loc[failing.index, [
+            "fruit_area_cm2",
+            "outer_pericarp_area_cm2",
+            "internal_flesh_area_cm2",
+            "locules_total_area_cm2",
+        ]].copy()
+        report["sum_of_tissues"] = cum_area.loc[failing.index]
+        report["abs_diff"] = failing
+        pytest.fail(f"{len(failing)} fruit(s) exceed 1e-3 cm^2:\n{report.to_string()}")
 
 ##########################################################################
 # Invalid image path

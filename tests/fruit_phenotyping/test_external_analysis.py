@@ -111,7 +111,7 @@ def test_cranberry_white_bg_full_pipeline(cranberry_white):
 
 
 def test_invalid_bg_color(cranberry_white):
-    with pytest.raises(RuntimeError):
+    with pytest.raises(ValueError):
         cranberry_white.generate_fruit_mask(plot=False, background_color="red")
 
 def test_pipeline_without_setup_measurements():

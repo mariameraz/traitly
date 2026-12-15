@@ -37,10 +37,24 @@ BACKGROUND_COLORS = {
     "gray": ((0, 0, 101), (180, 74, 255)),
 }
 
+def _check_odd_kernel(value: Optional[int], name: str) -> None:
+    """Raise ValueError unless value is None or a positive odd integer."""
+    if value is not None and (not isinstance(value, int) or value < 1 or value % 2 == 0):
+        raise ValueError(f"{name} must be a positive odd integer")
+
+def _to_hsv_bound(value, default: Tuple[int, int, int]) -> np.ndarray:
+    """Convert a bound to a uint8 array, using ``default`` if None."""
+    if value is None:
+        value = default
+    if isinstance(value, (list, tuple)):
+        value = np.array(value, dtype=np.uint8)
+    return value
+
 def create_mask(
     img_hsv: np.ndarray,
     lower_hsv: Optional[Tuple[int, int, int]] = None,
     upper_hsv: Optional[Tuple[int, int, int]] = None,
+    invert: bool = True,
     n_iteration: int = 1,
     kernel_blur: Optional[int] = None,
     kernel_open: Optional[int] = None,
@@ -51,205 +65,134 @@ def create_mask(
     plot_size: Tuple[int, int] = (5, 5),
     background_color: Optional[str] = None,
     fill_holes: bool = False,
+    fill_noise: Optional[int] = None,
     apply_convex_hull: bool = False,
 ) -> np.ndarray:
     """
-    Generate a binary mask segmenting foreground objects from an HSV image.
+    Create a binary foreground mask from an HSV image.
 
-    Applies HSV color thresholding to isolate the background, then inverts
-    to obtain the foreground mask. The following refinement steps are applied
-    in order when their parameters are provided:
-
-    1. Morphological opening via ``kernel_open`` — removes small noise.
-    2. Morphological closing via ``kernel_close`` — fills small holes.
-    3. Gaussian blur via ``kernel_blur`` — smooths edges.
-    4. Canny edge detection via ``canny_min`` / ``canny_max`` — recovers
-       detail lost by blurring; edges are OR-combined with the mask.
-    5. Hole filling via :func:`fill_holes_to_mask` when ``fill_holes=True``.
-    6. Convex hull per contour via :func:`apply_convex_hull_to_mask` when
-       ``apply_convex_hull=True``.
+    Thresholds the background in HSV, inverts it, and optionally refines
+    the mask (open, close, blur, Canny, fill holes, convex hull).
 
     Parameters
     ----------
     img_hsv : np.ndarray
-        Input image in HSV format (uint8, H: 0–180, S: 0–255, V: 0–255).
-    lower_hsv : tuple of int or None, optional
-        Lower HSV bound for background thresholding. If ``None`` and
-        ``background_color`` is also ``None``, defaults to
-        ``[0, 0, 0]``. Default is ``None``.
-    upper_hsv : tuple of int or None, optional
-        Upper HSV bound for background thresholding. If ``None`` and
-        ``background_color`` is also ``None``, defaults to
-        ``[180, 250, 50]``. Default is ``None``.
-    n_iteration : int, optional
-        Number of iterations for morphological operations. Default is 1.
-    kernel_blur : int or None, optional
-        Odd kernel size for Gaussian blur. If ``None``, blur is skipped.
-        Default is ``None``.
-    kernel_open : int or None, optional
-        Odd kernel size for morphological opening. If ``None``, opening
-        is skipped. Default is ``None``.
-    kernel_close : int or None, optional
-        Odd kernel size for morphological closing. If ``None``, closing
-        is skipped. Default is ``None``.
-    canny_min : int or None, optional
-        Lower threshold for Canny edge detection. Must be provided together
-        with ``canny_max``. Default is ``None``.
-    canny_max : int or None, optional
-        Upper threshold for Canny edge detection. Must be provided together
-        with ``canny_min``. Default is ``None``.
-    plot : bool, optional
-        If True, display the final mask. Default is True.
-    plot_size : tuple of int, optional
-        Figure size for the mask plot. Default is (5, 5).
-    background_color : str or None, optional
-        Preset background color that overrides ``lower_hsv`` and
-        ``upper_hsv``. One of ``'blue'``, ``'white'``, ``'gray'`` or ``'black'``.
-        Default is ``None``.
-    fill_holes : bool, optional
-        If True, fill enclosed holes in the mask via
-        :func:`fill_holes_to_mask`. Default is False.
-    apply_convex_hull : bool, optional
-        If True, replace each contour with its convex hull via
-        :func:`apply_convex_hull_to_mask`. Default is False.
+        HSV image (uint8).
+    lower_hsv, upper_hsv : tuple of int, optional
+        HSV bounds of the background. Defaults: (0, 0, 0) and (180, 250, 50).
+    n_iteration : int
+        Iterations for open/close operations.
+    kernel_blur, kernel_open, kernel_close : int, optional
+        Odd kernel sizes. If None, the step is skipped.
+    canny_min, canny_max : int, optional
+        Canny thresholds. Both must be given together.
+    plot : bool
+        Show the final mask.
+    plot_size : tuple of int
+        Figure size for the plot.
+    background_color : str, optional
+        Preset ('blue', 'white', 'gray', 'black'); overrides lower/upper_hsv.
+    fill_holes : bool
+        Fill enclosed holes in the mask.
+    apply_convex_hull : bool
+        Replace each contour with its convex hull.
 
     Returns
     -------
     np.ndarray
-        Binary mask of shape ``(H, W)`` with dtype uint8, where 255
-        indicates foreground (fruit) and 0 indicates background.
+        Binary mask (uint8), 255 = foreground, 0 = background.
 
     Raises
     ------
-    TypeError
-        If ``img_hsv`` is not a numpy array.
-    ValueError
-        If ``img_hsv`` is not a 3-channel uint8 array, kernel sizes are
-        not positive odd integers, ``canny_min >= canny_max``, only one
-        of ``canny_min`` / ``canny_max`` is provided, ``lower_hsv`` has
-        values greater than ``upper_hsv``, or ``background_color`` is
-        not a supported preset.
+    TypeError, ValueError
+        Invalid arguments.
     RuntimeError
-        If the initial mask creation fails or an OpenCV error occurs.
+        OpenCV error.
     """
+    # Validate image
+    if not isinstance(img_hsv, np.ndarray):
+        raise TypeError("Input image must be a numpy array")
+    if img_hsv.ndim != 3 or img_hsv.shape[2] != 3:
+        raise ValueError("Image must be in HSV format (3 channels)")
+    if img_hsv.dtype != np.uint8:
+        raise ValueError("HSV image must be uint8 type (0-180 for H, 0-255 for S/V)")
+
+    # Validate kernels
+    if not isinstance(n_iteration, int) or n_iteration < 1:
+        raise ValueError("n_iteration must be a positive integer")
+    _check_odd_kernel(kernel_open, "kernel_open")
+    _check_odd_kernel(kernel_close, "kernel_close")
+    _check_odd_kernel(kernel_blur, "blur_kernel")
+
+    # Validate canny
+    if (canny_min is None) != (canny_max is None):
+        raise ValueError("Both canny_min and canny_max must be provided together or both None")
+    use_canny = canny_min is not None
+    if use_canny:
+        if not isinstance(canny_min, int) or not isinstance(canny_max, int):
+            raise ValueError("canny_min and canny_max must be integers")
+        if canny_min >= canny_max:
+            raise ValueError("canny_min must be < canny_max")
+
+    # HSV thresholds
+    if background_color is not None:
+        if background_color not in BACKGROUND_COLORS:
+            raise ValueError(
+                f"Invalid background_color: {background_color}. "
+                f"Use: {set(BACKGROUND_COLORS)}"
+            )
+        lower_hsv, upper_hsv = (np.array(b, dtype=np.uint8)
+                                for b in BACKGROUND_COLORS[background_color])
+
+    lower_hsv = _to_hsv_bound(lower_hsv, (0, 0, 0))
+    upper_hsv = _to_hsv_bound(upper_hsv, (180, 250, 50))
+
+    for bound, name in ((lower_hsv, "lower_hsv"), (upper_hsv, "upper_hsv")):
+        if not isinstance(bound, np.ndarray) or bound.shape != (3,):
+            raise ValueError(f"{name} must be a numpy array with shape (3,)")
+    if (lower_hsv > upper_hsv).any():
+        raise ValueError("All values in lower_hsv must be <= corresponding values in upper_hsv")
+
     try:
+        # Background threshold, then invert (if required) to get foreground
+        mask = cv2.inRange(img_hsv, lower_hsv, upper_hsv)
+        if not isinstance(mask, np.ndarray) or mask.size == 0:
+            raise ValueError("cv2.inRange returned None or empty mask")
 
-        # Validation img
-        if not isinstance(img_hsv, np.ndarray):
-            raise TypeError("Input image must be a numpy array")
+        if invert:
+            mask = cv2.bitwise_not(mask)
 
-        if img_hsv.ndim != 3 or img_hsv.shape[2] != 3:
-            raise ValueError("Image must be in HSV format (3 channels)")
+        # Morphology (open, then close)
+        for op, k in ((cv2.MORPH_OPEN, kernel_open), (cv2.MORPH_CLOSE, kernel_close)):
+            if k is not None:
+                kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
+                mask = cv2.morphologyEx(mask, op, kernel, iterations=n_iteration)
 
-        if img_hsv.dtype != np.uint8:
-            raise ValueError("HSV image must be uint8 type (0-180 for H, 0-255 for S/V)")
-
-        # Validate kernels:
-        if not isinstance(n_iteration, int) or n_iteration < 1:
-            raise ValueError("n_iteration must be a positive integer")
-
-        if kernel_open is not None:
-            if not isinstance(kernel_open, int) or kernel_open < 1 or kernel_open % 2 == 0:
-                raise ValueError("kernel_open must be a positive odd integer")
-
-        if kernel_close is not None:
-            if not isinstance(kernel_close, int) or kernel_close < 1 or kernel_close % 2 == 0:
-                raise ValueError("kernel_close must be a positive odd integer")
-
-        if kernel_blur is not None:
-            if not isinstance(kernel_blur, int) or kernel_blur < 1 or kernel_blur % 2 == 0:
-                raise ValueError("blur_kernel must be a positive odd integer")
-
-        # Validate canny:
-        if (canny_min is None) != (canny_max is None):
-            raise ValueError("Both canny_min and canny_max must be provided together or both None")
-
-        if canny_min is not None and canny_max is not None:
-            if not isinstance(canny_min, int) or not isinstance(canny_max, int):
-                raise ValueError("canny_min and canny_max must be integers")
-            if canny_min >= canny_max:
-                raise ValueError("canny_min must be < canny_max")
-
-        # Set default HSV values for black/dark backgrounds if not provided
-        if background_color is not None:
-            if background_color not in BACKGROUND_COLORS:
-                raise ValueError(
-                    f"Invalid background_color: {background_color}. "
-                    f"Use: {set(BACKGROUND_COLORS)}"
-                )
-            low, hi = BACKGROUND_COLORS[background_color]
-            lower_hsv = np.array(low, dtype=np.uint8)
-            upper_hsv = np.array(hi, dtype=np.uint8)
-
-        if lower_hsv is None:
-            lower_hsv = np.array([0, 0, 0], dtype=np.uint8)
-        elif isinstance(lower_hsv, (list, tuple)):
-            lower_hsv = np.array(lower_hsv, dtype=np.uint8)
-
-        if upper_hsv is None:
-            upper_hsv = np.array([180, 250, 50], dtype=np.uint8)
-        elif isinstance(upper_hsv, (list, tuple)):
-            upper_hsv = np.array(upper_hsv, dtype=np.uint8)
-
-        # Validate hsv thresh
-        if not isinstance(lower_hsv, np.ndarray) or lower_hsv.shape != (3,):
-            raise ValueError("lower_hsv must be a numpy array with shape (3,)")
-        if not isinstance(upper_hsv, np.ndarray) or upper_hsv.shape != (3,):
-            raise ValueError("upper_hsv must be a numpy array with shape (3,)")
-
-        if (lower_hsv > upper_hsv).any():
-            raise ValueError("All values in lower_hsv must be <= corresponding values in upper_hsv")
-
-
-        # Create binary mask where [lower_hsv, upper_hsv] are white (255) (background)
-        # and others black (0) (fruits/label)
-        mask_background = cv2.inRange(img_hsv, lower_hsv, upper_hsv)
-        if mask_background is None:
-            raise RuntimeError("Failed to create initial mask")
-
-        # Invert the binary mask to focus on foreground objects (fruits/label)
-        mask = cv2.bitwise_not(mask_background)
-
-        # Creates an elliptical kernel for morphological operations:
-        if kernel_open is not None:
-            kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kernel_open, kernel_open))
-            mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel, iterations=n_iteration)
-
-        if kernel_close is not None:
-            kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kernel_close, kernel_close))
-            mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel, iterations=n_iteration)
-
+        # Blur
         if kernel_blur is not None:
             mask = cv2.GaussianBlur(mask, (kernel_blur, kernel_blur), 0)
 
-        edges = None
-        if canny_min is not None and canny_max is not None:
-            mask_canny = mask if kernel_blur is not None else cv2.GaussianBlur(mask, (5,5), 0)
-            edges = cv2.Canny(mask_canny, canny_min, canny_max)
-
-        if edges is not None:
-            final_mask = cv2.bitwise_or(mask, edges)
-        else:
-            final_mask = mask
+        # Canny (default 5x5 blur if no blur was applied)
+        if use_canny:
+            src = mask if kernel_blur is not None else cv2.GaussianBlur(mask, (5, 5), 0)
+            mask = cv2.bitwise_or(mask, cv2.Canny(src, canny_min, canny_max))
 
         if fill_holes:
-            final_mask = fill_holes_to_mask(final_mask)
-
+            mask = fill_holes_to_mask(mask)
         if apply_convex_hull:
-            final_mask = apply_convex_hull_to_mask(final_mask)
+            mask = apply_convex_hull_to_mask(mask)
+
+        if fill_noise is not None:
+            mask = _fill_noise(mask = mask,
+                min_size = fill_noise)
 
         if plot:
-            plot_img(final_mask,
-                     fig_axis=False,
-                     plot_size=plot_size)
+            plot_img(mask, fig_axis=False, plot_size=plot_size)
 
-        return final_mask
+        return mask
 
     except cv2.error as e:
-        raise RuntimeError(f"OpenCV error: {str(e)}")
-    except Exception as e:
-        raise RuntimeError(f"Unexpected error: {str(e)}")
-
+        raise RuntimeError(f"OpenCV error: {e}") from e
 
 #################################################################################################
 # Fill contour holes with floodfill
@@ -293,6 +236,18 @@ def fill_holes_to_mask(mask: np.ndarray) -> np.ndarray:
     flood_inv = cv2.bitwise_not(flood)
     filled = cv2.bitwise_or(m, flood_inv)
     return filled
+
+def _fill_noise(mask: np.ndarray, min_size: int = 500) -> np.ndarray:
+    """
+    Remove small white objects (noise) from a binary mask.
+
+    Objects smaller than ``min_size`` pixels are painted black.
+    """
+    out = mask.copy()
+    contours, _ = cv2.findContours(out, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    small = [c for c in contours if cv2.contourArea(c) < min_size]
+    cv2.drawContours(out, small, -1, 0, thickness=-1)
+    return out
 
 #################################################################################################
 # Close contours slit with convex hull

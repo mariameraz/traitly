@@ -121,6 +121,7 @@ class _BaseFruitAnalyzer:
         stamp: bool = False,
         lower_hsv: Optional[Tuple[int, int, int]] = None,
         upper_hsv: Optional[Tuple[int, int, int]] = None,
+        invert: bool = True,
         n_iteration: int = 1,
         kernel_blur: Optional[int] = None,
         kernel_open: Optional[int] = None,
@@ -131,6 +132,7 @@ class _BaseFruitAnalyzer:
         roi_expansion: int = 0,
         background_color: Optional[str] = None,
         fill_holes: bool = False,
+        fill_noise: Optional[int] = None,
         apply_convex_hull: bool = False,
         erosion_px: int = 0,
     ) -> None:
@@ -155,6 +157,7 @@ class _BaseFruitAnalyzer:
                 "lower_hsv": lower_hsv,
                 "upper_hsv": upper_hsv,
                 "background_color": background_color,
+                "invert": invert,
                 "kernel_blur": kernel_blur,
                 "kernel_open": kernel_open,
                 "kernel_close": kernel_close,
@@ -162,6 +165,7 @@ class _BaseFruitAnalyzer:
                 "canny_max": canny_max,
                 "n_iteration": n_iteration,
                 "fill_holes": fill_holes,
+                "fill_noise": fill_noise,
                 "apply_convex_hull": apply_convex_hull,
                 "roi_expansion": roi_expansion,
                 "remove_roi": remove_roi,
@@ -189,6 +193,8 @@ class _BaseFruitAnalyzer:
             background_color=background_color,
             fill_holes=fill_holes,
             apply_convex_hull=apply_convex_hull,
+            fill_noise=fill_noise,
+            invert=invert,
         )
 
         # Remove label, size reference and color checker from the mask
