@@ -499,6 +499,8 @@ def get_internal_pericarp_area(
     img_shape: Optional[Tuple] = None,
     fruit_id: Optional[int] = None
 ) -> Tuple[float, float]:
+    if dilation_factor is not None and dilation_factor <= 0:
+        raise ValueError(f"dilation_factor must be positive, got {dilation_factor}")
 
     if draw_inner_pericarp and img is None:
         raise ValueError("img cannot be None when draw_inner_pericarp=True")

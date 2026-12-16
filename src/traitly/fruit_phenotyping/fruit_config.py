@@ -217,6 +217,9 @@ def analyze_fruits_morphology(
         Object containing the annotated image and a list of per-fruit
         morphological result dictionaries.
     """
+    if dilation_factor is not None and dilation_factor <= 0:
+        raise ValueError(f"dilation_factor must be positive, got {dilation_factor}")
+
     config_dict = {k: v for k, v in kwargs.items()
                    if k in FruitConfig.__dataclass_fields__}
     config_dict['epsilon'] = epsilon
@@ -1074,7 +1077,6 @@ def _calculate_derived_metrics(
         - ``'internal_flesh_to_fruit_ratio'``
         - ``'locules_to_fruit_ratio'``
         - ``'locules_to_cavity_ratio'``
-        - ``'internal_pericarp_to_total_internal_ratio'``
 
     Warnings
     --------
@@ -1111,8 +1113,6 @@ def _calculate_derived_metrics(
     'internal_flesh_to_fruit_ratio': internal_pericarp_area / fruit_area if fruit_area > 0 else np.nan,
     'locules_to_fruit_ratio': locules_total_area / fruit_area if fruit_area > 0 else np.nan,
     'locules_to_cavity_ratio': locules_total_area / inner_area if inner_area > 0 else np.nan,
-    'internal_pericarp_to_total_internal_ratio': internal_pericarp_area / inner_area if inner_area > 0 else np.nan
-
     }
 
     return result
