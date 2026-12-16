@@ -1,4 +1,4 @@
-name: MultiOS
+name: MultiOS with Python 3.12
 permissions:
   contents: read
   pull-requests: write
