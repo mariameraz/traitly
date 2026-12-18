@@ -80,3 +80,34 @@ def test_ratio_traits_in_range(cranberry_valid):
             f"Column '{col}' has {len(out_of_range)} value(s) outside [0, 1]:\n"
             f"{out_of_range.to_string()}"
         )
+
+def test_circularity_in_range(cranberry_valid):
+    "All circularity measurements must be between 0 and 1"
+    df = cranberry_valid.results.morphology_results
+
+    excluded = {"locules_cv_circularity"}
+    circ_cols = [col for col in df.columns if col.endswith("circularity") and col not in excluded]
+
+    assert circ_cols, "No circularity columns found"
+
+    for col in circ_cols:
+        out_of_range = df[(df[col] < 0) | (df[col] > 1)][col]
+        assert out_of_range.empty, (
+            f"Column '{col}' has {len(out_of_range)} value(s) outside [0, 1]:\n"
+            f"{out_of_range.to_string()}"
+        )
+
+def test_cv_in_range(cranberry_valid):
+    "All coefficient of variation (%) columns must be between 0 and 100"
+    df = cranberry_valid.results.morphology_results
+
+    cv_cols = [col for col in df.columns if "_cv_" in col]
+
+    assert cv_cols, "No CV columns found"
+
+    for col in cv_cols:
+        out_of_range = df[(df[col] < 0) | (df[col] > 100)][col]
+        assert out_of_range.empty, (
+            f"Column '{col}' has {len(out_of_range)} value(s) outside [0, 100]:\n"
+            f"{out_of_range.to_string()}"
+        )
