@@ -35,19 +35,14 @@ def calculate_axes(
     px_per_cm: Optional[float] = None,
     img: Optional[np.ndarray] = None,
     draw_axes: bool = False,
-    major_axis_color: Tuple[int, int, int] = (0,159,230),
-    minor_axis_color: Tuple[int, int, int] = (233, 180, 86),
+    major_axis_color: Tuple[int, int, int] = (0, 159, 230), # orange
+    minor_axis_color: Tuple[int, int, int] = (233, 180, 86), # blue
     axis_thickness: int = 2,
-    hull_verts: Optional[np.ndarray] = None,
 ) -> Tuple[float, float, float, float]:
     """
-    Calculate the major and minor axes of a fruit contour.
-
-    The major axis is the longest chord of the convex hull, computed via
-    pairwise distances using :func:`scipy.spatial.distance.pdist` and
-    :class:`scipy.spatial.ConvexHull`. The minor axis is the maximum
-    perpendicular width to the major axis, projected across all contour
-    points. Axis lines are optionally drawn onto ``img`` in-place.
+    Major axis: longest segment between two contour points.
+    Minor axis: longest chord perpendicular to the major axis,
+    computed exactly on the contour polygon.
 
     Parameters
     ----------
@@ -69,116 +64,59 @@ def calculate_axes(
         BGR color for the minor axis line. Default is blue ``(233, 180, 86)``.
     axis_thickness : int, optional
         Line thickness in pixels for both axis lines. Default is 2.
-    hull_verts : np.ndarray or None, optional
-        Precomputed convex hull vertex indices into ``fruit_contour``.
-        If ``None``, the hull is computed internally via
-        :class:`scipy.spatial.ConvexHull`. Passing precomputed vertices
-        avoids redundant computation when called in a loop. Default is
-        ``None``.
-
-    Returns
-    -------
-    tuple of float
-        ``(major_cm, minor_cm, major_px, minor_px)`` where:
-
-        - ``major_cm`` – major axis length in centimetres, or ``NaN`` if
-          ``px_per_cm`` is ``None`` or invalid.
-        - ``minor_cm`` – minor axis length in centimetres, or ``NaN`` if
-          ``px_per_cm`` is ``None`` or invalid.
-        - ``major_px`` – major axis length in pixels, or ``NaN`` if the
-          contour has fewer than 2 points.
-        - ``minor_px`` – minor axis length in pixels, or ``NaN`` / ``0.0``
-          for degenerate contours.
+    Returns (major_cm, minor_cm, major_px, minor_px).
     """
-
-    # Reshape and convert contour to float32
-    points_px = fruit_contour.reshape(-1, 2).astype(np.float32)
-    n = points_px.shape[0] # Number of points in contour
-
-    # Early exit if not enough points
+    # Use original fruit contour
+    pts = fruit_contour.reshape(-1, 2).astype(np.float64)
+    n = len(pts)
     if n < 2:
         return np.nan, np.nan, np.nan, np.nan
 
-    # Major axis calculation
-    if hull_verts is None:
-        if n >= 3:
-            verts = ConvexHull(points_px).vertices
-        else:
-            verts = np.arange(n)
-    else:
-        verts = hull_verts
-
-    hull_points = points_px[verts]
-
-    if len(hull_points) < 2:
+    # Obtain the longest distance betwen all pair of the contour points (major axis)
+    d = pdist(pts)
+    kmax = d.argmax()
+    major_px = d[kmax]
+    if major_px < 1e-10:
         return np.nan, np.nan, np.nan, np.nan
+    row_starts = np.concatenate(([0], np.cumsum(np.arange(n - 1, 0, -1))))
+    i = int(np.searchsorted(row_starts, kmax, side="right") - 1)
+    j = int(i + 1 + kmax - row_starts[i])
 
-    if len(hull_points) == 2:
-        max_dist_px = np.linalg.norm(hull_points[1] - hull_points[0])
-        point1_idx, point2_idx = verts[0], verts[1]
-    else:
-        # Calculate all pairwise distances at once using pdist
-        dist_matrix = squareform(pdist(hull_points))
-        max_idx = np.unravel_index(dist_matrix.argmax(), dist_matrix.shape)
-        point1_idx, point2_idx = verts[max_idx[0]], verts[max_idx[1]]
-        max_dist_px = dist_matrix[max_idx]
+    # Coordinates along (t) and across (s) the major axis
+    # u: unit vector along the major axis
+    # v: unit vector perpendicular to major axis
+    # t: coords of each point along major axis
+    # s: coords of each point across the major axis
+    u = (pts[j] - pts[i]) / major_px
+    v = np.array([-u[1], u[0]])
+    rel = pts - pts[i]
+    t, s = rel @ u, rel @ v
 
-    if max_dist_px == 0:
-        return np.nan, np.nan, np.nan, np.nan
+    # Cut the polygon at the t of every vertex and find where each cut hits each edge
+    t1, s1 = np.roll(t, -1), np.roll(s, -1)
+    dt = t1 - t
+    slope = np.divide(s1 - s, dt, out=np.zeros_like(dt), where=dt != 0)
+    t_lo, t_hi = np.minimum(t, t1), np.maximum(t, t1)
+    tk = t[:, None]
+    hit = (tk >= t_lo) & (tk <= t_hi) # (N, N)
+    s_cut = s + (tk - t) * slope # (N, N)
 
-    # Major axis length in cm calculation
-    if px_per_cm is not None and isinstance(px_per_cm, (int, float)) and px_per_cm > 0:
-        inv_px_per_cm = 1.0 / px_per_cm
-        max_dist_cm = max_dist_px * inv_px_per_cm
-    else:
-        max_dist_cm = np.nan
+    s_hi = np.where(hit, s_cut, -np.inf).max(axis=1)
+    s_lo = np.where(hit, s_cut, np.inf).min(axis=1)
+    k = np.argmax(s_hi - s_lo)
+    minor_px = s_hi[k] - s_lo[k]
 
-    # Major axis endpoints
-    p1_px = points_px[point1_idx]
-    p2_px = points_px[point2_idx]
-
-    # Minor axis calculation
-    # Vector along major axis
-    major_vec = p2_px - p1_px
-    major_norm = max_dist_px
-
-    if major_norm < 1e-10:
-        min_dist_cm = np.nan if (isinstance(px_per_cm, (int, float)) and px_per_cm > 0) else np.nan
-        return max_dist_cm, min_dist_cm, max_dist_px, 0.0
-
-    # Calculate perpendicular unit vector
-    perp_unit = np.array([-major_vec[1], major_vec[0]], dtype=np.float32) / major_norm
-
-    # Vectorized projection calculation
-    centered_points = points_px - p1_px
-    proj = centered_points @ perp_unit
-
-    min_dist_px = proj.max() - proj.min()
-
-    if isinstance(px_per_cm, (int, float)) and px_per_cm > 0:
-        min_dist_cm = min_dist_px * inv_px_per_cm
-    else:
-        min_dist_cm = np.nan
-
-    # Minor axis endpoints
-    idx_min = int(np.argmin(proj))
-    idx_max = int(np.argmax(proj))
-    p_min_px = points_px[idx_min]
-    p_max_px = points_px[idx_max]
-
-    # Draw axes if requested
     if draw_axes and img is not None:
-        cv2.line(img,
-                 (int(p1_px[0]), int(p1_px[1])),
-                 (int(p2_px[0]), int(p2_px[1])),
-                 major_axis_color, axis_thickness)
-        cv2.line(img,
-                 (int(p_min_px[0]), int(p_min_px[1])),
-                 (int(p_max_px[0]), int(p_max_px[1])),
-                 minor_axis_color, axis_thickness)
+        def line(a, b, color):
+            cv2.line(img, tuple(map(int, np.round(a))), tuple(map(int, np.round(b))),
+                     color, axis_thickness)
+        base = pts[i] + t[k] * u
+        line(pts[i], pts[j], major_axis_color)
+        line(base + s_hi[k] * v, base + s_lo[k] * v, minor_axis_color)
 
-    return max_dist_cm, min_dist_cm, max_dist_px, min_dist_px
-
+    valid = isinstance(px_per_cm, (int, float)) and px_per_cm > 0
+    scale = 1.0 / px_per_cm if valid else np.nan
+    return major_px * scale, minor_px * scale, major_px, minor_px
 
 #################################################################################################
 # Determine rotated bounding box around fruits
