@@ -27,7 +27,7 @@ from .morphology.geometry import (
     rotate_box,
     get_fruit_morphology
     )
-from .symmetry import (
+from .morphology.symmetry import (
     angular_symmetry,
     radial_symmetry,
     get_unique_locule_counts,

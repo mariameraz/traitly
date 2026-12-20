@@ -1,11 +1,10 @@
-# traitly/fruit_phenotyping/symmetry.py
+# traitly/fruit_phenotyping/morphology/symmetry.py
 
 """
 Locule symmetry metrics for fruit phenotyping pipelines.
 
 Provides functions to quantify the angular and radial arrangement of
-locules within a fruit. Designed to be called from
-:func:`~traitly.fruit_phenotyping.analysis._calculate_symmetry_metrics`.
+locules within a fruit.
 
 Precomputation utilities (:func:`get_unique_locule_counts` and
 :func:`precompute_ideal_angles`) are intended to be called once per

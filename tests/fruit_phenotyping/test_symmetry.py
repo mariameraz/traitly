@@ -9,7 +9,7 @@ import pytest
 # ============================================================================
 # INTERNAL
 # ============================================================================
-from traitly.fruit_phenotyping.symmetry import angular_symmetry, precompute_ideal_angles
+from traitly.fruit_phenotyping.morphology.symmetry import angular_symmetry, precompute_ideal_angles
 
 def make_fruit(angles_deg, radius=1.0):
     """ List of artificial fruits with polar_coord = (angle_rad, radius)."""
