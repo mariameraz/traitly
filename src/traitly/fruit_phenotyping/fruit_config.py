@@ -25,7 +25,8 @@ from .morphology.config import FruitConfig
 from .morphology.geometry import (
     calculate_axes,
     rotate_box,
-    get_fruit_morphology
+    get_fruit_morphology,
+    calculate_fruit_centroids,
     )
 from .morphology.symmetry import (
     angular_symmetry,
@@ -35,7 +36,6 @@ from .morphology.symmetry import (
     )
 from .processing import (
     get_internal_pericarp_area,
-    calculate_fruit_centroids,
     precalculate_locules_data,
     calculate_pericarp_thickness_radial
 )

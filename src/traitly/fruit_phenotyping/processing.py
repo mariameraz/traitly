@@ -29,42 +29,6 @@ from .segmentation.contours import (
 )
 
 #################################################################################################
-# Calculate fruit centroids
-#################################################################################################
-
-def calculate_fruit_centroids(
-    contours: List[np.ndarray],
-    mask: Optional[np.ndarray] = None,
-    fruit_ids: Optional[List[int]] = None,
-) -> List[Optional[Tuple[float, float]]]:
-    n = len(contours)
-    centroids = [None] * n
-    ids = range(n) if fruit_ids is None else fruit_ids
-
-    for i in ids:
-        cnt = contours[i]
-
-        if mask is None:
-            M = cv2.moments(cnt)
-            if M["m00"] != 0:
-                centroids[i] = (M["m10"] / M["m00"], M["m01"] / M["m00"])
-            continue
-
-        x, y, w, h = cv2.boundingRect(cnt)
-        inside = np.zeros((h, w), dtype=np.uint8)
-        cv2.drawContours(inside, [cnt - [x, y]], -1, 255, -1)
-        roi = cv2.bitwise_and(mask[y:y + h, x:x + w], inside)
-        M = cv2.moments(roi, binaryImage=True)
-
-        if M["m00"] != 0:
-            centroids[i] = (x + M["m10"] / M["m00"], y + M["m01"] / M["m00"])
-        else: # fallback: contour moments
-            M = cv2.moments(cnt)
-            if M["m00"] != 0:
-                centroids[i] = (M["m10"] / M["m00"], M["m01"] / M["m00"])
-    return centroids
-
-#################################################################################################
 # Precalculate locules data
 #################################################################################################
 
