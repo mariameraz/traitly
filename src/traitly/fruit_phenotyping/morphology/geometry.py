@@ -24,7 +24,7 @@ from scipy.spatial.distance import pdist, squareform
 # ============================================================================
 # INTERNAL IMPORTS
 # ===========================================================================
-from ..processing import get_fruit_contour, contour_pixel_area
+from ..segmentation.contours import get_fruit_contour, contour_pixel_area
 
 #################################################################################################
 # Calculate minor axis (fruit width/length approximation)

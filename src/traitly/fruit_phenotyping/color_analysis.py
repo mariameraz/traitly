@@ -10,14 +10,10 @@ pericarp, and locules), pixel-level histograms, and hue-based color
 classification.
 """
 
-# ============================================================================
-# STANDARD LIBRARY
-# ============================================================================
+# Standard
 from typing import List, Dict, Tuple, Optional
 
-# ============================================================================
-# THIRD-PARTY LIBRARIES
-# ============================================================================
+# Third-party
 import cv2
 import numpy as np
 from scipy.stats import circmean, circstd
@@ -25,10 +21,8 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 import pandas as pd
 
-# ============================================================================
-# INTERNAL IMPORTS
-# ============================================================================
-from traitly.fruit_phenotyping.processing import get_internal_pericarp_contour
+# Internal
+from traitly.fruit_phenotyping.segmentation.contours import get_internal_pericarp_contour
 
 
 ###########################################

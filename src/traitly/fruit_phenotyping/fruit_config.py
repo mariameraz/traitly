@@ -37,9 +37,10 @@ from .processing import (
     get_internal_pericarp_area,
     calculate_fruit_centroids,
     precalculate_locules_data,
-    get_fruit_contour,
     calculate_pericarp_thickness_radial
 )
+
+from .segmentation.contours import get_fruit_contour
 from .segmentation.mask import merge_locules_func
 from .results_image import ResultsImage
 
