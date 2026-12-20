@@ -1,6 +1,5 @@
-
-
 # traitly/fruit_phenotyping/symmetry.py
+
 """
 Locule symmetry metrics for fruit phenotyping pipelines.
 

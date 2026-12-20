@@ -1,10 +1,9 @@
-# traitly/fruit_phenotyping/geometry.py
+# traitly/fruit_phenotyping/morphology/geometry.py
 """
 Geometric shape descriptors for fruit phenotyping pipelines.
 
 Provides functions to compute axes, rotated bounding boxes, and
 area- and perimeter-based morphological metrics from fruit contours.
-Designed to be called from :func:`~traitly.fruit_phenotyping.analysis._calculate_fruit_metrics`.
 
 All functions support dual-unit output (pixels and centimetres) via
 ``px_per_cm``; when ``None`` or invalid, centimetre values are ``NaN``.
@@ -25,7 +24,7 @@ from scipy.spatial.distance import pdist, squareform
 # ============================================================================
 # INTERNAL IMPORTS
 # ===========================================================================
-from .processing import get_fruit_contour, contour_pixel_area
+from ..processing import get_fruit_contour, contour_pixel_area
 
 #################################################################################################
 # Calculate minor axis (fruit width/length approximation)

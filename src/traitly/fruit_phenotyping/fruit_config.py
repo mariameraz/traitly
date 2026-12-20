@@ -2,10 +2,9 @@
 """
 Core morphological analysis functions for fruit phenotyping pipelines.
 
-Provides the :class:`FruitConfig` dataclass and functions to analyze
-fruit contours, extract morphological features, process locules, compute
-pericarp metrics, and annotate result images. Designed to be called from
-higher-level analyzer classes.
+Provides functions to analyze fruit contours, extract morphological
+features, process locules, compute pericarp metrics, and annotate
+result images. Designed to be called from higher-level analyzer classes.
 """
 
 # ============================================================================
@@ -18,12 +17,12 @@ from typing import List, Dict, Tuple, Optional, Any
 # ===========================================================================
 import cv2
 import numpy as np
-from dataclasses import dataclass
 
 # ============================================================================
 # INTERNAL IMPORTS
 # ===========================================================================
-from .geometry import (
+from .morphology.config import FruitConfig
+from .morphology.geometry import (
     calculate_axes,
     rotate_box,
     get_fruit_morphology
@@ -43,107 +42,6 @@ from .processing import (
 )
 from .mask import merge_locules_func
 from .results_image import ResultsImage
-
-@dataclass
-class FruitConfig:
-    """
-    Configuration parameters for fruit morphological analysis.
-
-    Groups all tunable settings for contour processing, locule filtering,
-    symmetry computation, pericarp analysis, and visualization into a
-    single dataclass passed through the analysis pipeline.
-
-    Attributes
-    ----------
-    contour_mode : str
-        Contour representation mode. Default is ``'raw'``.
-    epsilon : float
-        Approximation factor for contour simplification when ``contour_mode = 'approx'``. Default is 0.002.
-    min_locule_area : int
-        Minimum locule area in pixels to be included in analysis.
-        Default is 300.
-    max_locule_area : int or None
-        Maximum locule area in pixels. If None, no upper limit is applied.
-    merge_locules : bool
-        If True, nearby locules are merged before analysis. Default is False.
-    min_locule_distance : int
-        Minimum pixel distance between locules for merging. Default is 1.
-    max_locule_distance : int
-        Maximum pixel distance between locules for merging. Default is 10.
-    num_rays : int
-        Number of rays used to estimate pericarp thickness. Default is 180.
-    plot : bool
-        If True, display the annotated result image. Default is True.
-    plot_size : Tuple[int, int]
-        Figure size for the result image. Default is (20, 10).
-    font_scale : int
-        Font scale for annotation labels. Default is 1.
-    font_thickness : int
-        Thickness of annotation text. Default is 2.
-    text_color : Tuple[int, int, int]
-        BGR color for annotation text. Default is black (0, 0, 0).
-    label_background_color : Tuple[int, int, int]
-        BGR background color for annotation labels.
-        Default is white (255, 255, 255).
-    padding : int
-        Pixel padding around annotation label backgrounds. Default is 15.
-    line_spacing : int
-        Pixel spacing between lines in multi-line annotations. Default is 15.
-    label_position : str
-        Position of fruit ID labels relative to the fruit bounding box.
-        One of ``'top'``, ``'bottom'``, ``'left'``, ``'right'``, ``''none'``.
-        Default is ``'top'``.
-    pericarp_ext_color : Tuple[int, int, int]
-        BGR color for the external pericarp contour. Default is (0, 255, 0).
-    pericarp_ext_thickness : int
-        Line thickness for the external pericarp contour. Default is 2.
-    locule_color : Tuple[int, int, int]
-        BGR color for locule contours. Default is (255, 0, 255).
-    locule_thickness : int
-        Line thickness for locule contours. Default is 2.
-    centroid_fruit_color : Tuple[int, int, int]
-        BGR color for fruit centroid markers. Default is (255, 255, 51).
-    centroid_fruit_thickness : int
-        Radius of fruit centroid markers in pixels. Default is 3.
-    centroid_locule_color : Tuple[int, int, int]
-        BGR color for locule centroid markers. Default is (0, 255, 255).
-    centroid_locule_thickness : int
-        Radius of locule centroid markers in pixels. Default is 3.
-
-    """
-
-    # Contour settings
-    contour_mode: str = 'raw'
-    epsilon: float = 0.002
-
-    # Locule settings
-    min_locule_area: int = 300
-    max_locule_area: Optional[int] = None
-    merge_locules: bool = False
-    min_locule_distance: int = 1
-    max_locule_distance: int = 10
-
-    # Pericarp settings
-    num_rays: int = 180
-
-    # Visualization settings
-    plot: bool = True
-    plot_size: Tuple[int, int] = (20, 10)
-    font_scale: int = 1
-    font_thickness: int = 2
-    text_color: Tuple[int, int, int] = (0, 0, 0)
-    label_background_color: Tuple[int, int, int] = (255, 255, 255)
-    padding: int = 15
-    line_spacing: int = 15
-    centroid_fruit_thickness: int = 3
-    centroid_fruit_color: Tuple[int,int,int] = (255, 255, 51)
-    centroid_locule_thickness: int = 3
-    centroid_locule_color: Tuple[int,int,int] = (0, 255, 255)
-    label_position: str = 'top'
-    pericarp_ext_color: Tuple[int,int,int] = (0, 255, 0)
-    pericarp_ext_thickness: int = 2
-    locule_color: Tuple[int,int,int] = (255, 0, 255)
-    locule_thickness: int = 2
 
 ##########################
 # Morphological analysis #
