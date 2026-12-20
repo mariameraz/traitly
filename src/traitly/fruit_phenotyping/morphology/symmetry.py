@@ -41,7 +41,7 @@ def get_unique_locule_counts(
     fruit_locules_map : dict of {int : list of int}
         Mapping from fruit contour index to list of locule contour
         indices, as returned by
-        :func:`~traitly.fruit_phenotyping.mask.find_fruits`.
+        :func:`~traitly.fruit_phenotyping.segmentation.mask.find_fruits`.
 
     Returns
     -------

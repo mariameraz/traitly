@@ -20,7 +20,7 @@ from unittest.mock import patch
 # ============================================================================
 # INTERNAL
 # ============================================================================
-from traitly.fruit_phenotyping import mask
+from traitly.fruit_phenotyping.segmentation import mask
 
 # Helpers / fixtures
 

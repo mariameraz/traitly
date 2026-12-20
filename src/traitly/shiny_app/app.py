@@ -41,7 +41,7 @@ except ImportError:
 try:
     from traitly import __version__
     from traitly.fruit_phenotyping import FruitExternalAnalyzer, FruitInternalAnalyzer
-    from traitly.fruit_phenotyping.mask import BACKGROUND_COLORS
+    from traitly.fruit_phenotyping.segmentation.mask import BACKGROUND_COLORS
 
     traitly_available = True
 except ImportError:

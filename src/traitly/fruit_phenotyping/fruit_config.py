@@ -40,7 +40,7 @@ from .processing import (
     get_fruit_contour,
     calculate_pericarp_thickness_radial
 )
-from .mask import merge_locules_func
+from .segmentation.mask import merge_locules_func
 from .results_image import ResultsImage
 
 ##########################

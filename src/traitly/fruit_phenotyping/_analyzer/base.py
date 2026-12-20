@@ -16,7 +16,7 @@ import numpy as np
 # INTERNAL IMPORTS
 # ============================================================================
 from traitly.fruit_phenotyping.analysis_parameters import FruitAnalyzerParameters
-from traitly.fruit_phenotyping.mask import create_mask, find_fruits
+from traitly.fruit_phenotyping.segmentation.mask import create_mask, find_fruits
 from traitly.utils.basic_functions import detect_img_name, load_img
 
 from traitly.utils.validation import (
@@ -139,7 +139,7 @@ class _BaseFruitAnalyzer:
         """
         Generate a binary mask segmenting fruits from the background.
 
-        Delegates to :func:`~traitly.fruit_phenotyping.mask.create_mask`, then
+        Delegates to :func:`~traitly.fruit_phenotyping.segmentation.mask.create_mask`, then
         optionally removes the label, size-reference and color-checker regions
         and erodes the result. Populates ``state.mask_fruit``.
 
@@ -257,7 +257,7 @@ class _BaseFruitAnalyzer:
         """
         Detect individual fruits and their locules from the binary mask.
 
-        Delegates to :func:`~traitly.fruit_phenotyping.mask.find_fruits` using
+        Delegates to :func:`~traitly.fruit_phenotyping.segmentation.mask.find_fruits` using
         ``state.mask_locules`` when available, otherwise ``state.mask_fruit``.
         Populates ``state.contours`` and ``state.fruit_locule_map``.
 

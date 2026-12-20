@@ -4,8 +4,6 @@ Mask generation and fruit detection utilities for fruit phenotyping pipelines.
 
 Provides functions to segment fruits from HSV images, enhance locule
 contrast, detect and filter fruit contours, and merge nearby locules.
-Designed to be called from
-:class:`~traitly.fruit_phenotyping.internal_analysis.FruitInternalAnalyzer`.
 """
 # ============================================================================
 # STANDARD LIBRARY
@@ -24,7 +22,7 @@ from matplotlib.colors import LinearSegmentedColormap
 # ============================================================================
 # INTERNAL IMPORTS
 # ===========================================================================
-from ..utils.basic_functions import plot_img
+from ...utils.basic_functions import plot_img
 
 #################################################################################################
 # Create fruit mask

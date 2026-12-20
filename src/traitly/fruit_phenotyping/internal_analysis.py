@@ -39,7 +39,7 @@ from traitly.fruit_phenotyping._analyzer.scale import calibrate_scale
 from traitly.fruit_phenotyping._analyzer.helpers import plot_reference_rois
 
 
-from traitly.fruit_phenotyping.mask import (
+from traitly.fruit_phenotyping.segmentation.mask import (
     apply_contrast,
     create_mask_locules,
     generate_l_channel_histogram,
@@ -450,7 +450,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         """
         Display a scatterplot of pixel colors in HSV space.
 
-        Delegates to :func:`~traitly.fruit_phenotyping.mask.generate_scatter_plot`
+        Delegates to :func:`~traitly.fruit_phenotyping.segmentation.mask.generate_scatter_plot`
         using a random pixel sample. Useful for choosing HSV thresholds before
         calling :meth:`generate_fruit_mask`.
 
@@ -506,7 +506,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         """
         Apply contrast enhancement to the L channel to improve locule visibility.
 
-        Delegates to :func:`~traitly.fruit_phenotyping.mask.apply_contrast`
+        Delegates to :func:`~traitly.fruit_phenotyping.segmentation.mask.apply_contrast`
         and stores the result in :attr:`l_transformed`. The enhanced L channel
         is used by :meth:`generate_locule_mask` to threshold locule regions.
 
@@ -533,7 +533,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             Figure size for the plot. Default is (8, 10).
         compare_method : bool, optional
             If True, display a side-by-side comparison of all methods via
-            :func:`~traitly.fruit_phenotyping.mask.apply_contrast`. Default
+            :func:`~traitly.fruit_phenotyping.segmentation.mask.apply_contrast`. Default
             is False.
         kernel_blur : int, optional
             Gaussian blur kernel size applied before contrast enhancement.
@@ -595,7 +595,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         """
         Generate a fused mask containing fruits with their internal locules.
 
-        Delegates to :func:`~traitly.fruit_phenotyping.mask.create_mask_locules`
+        Delegates to :func:`~traitly.fruit_phenotyping.segmentation.mask.create_mask_locules`
         using :attr:`l_transformed` (from :meth:`enhance_locule_contrast`) and
         :attr:`mask_fruit`. Populates :attr:`mask_locules`, which replaces
         :attr:`mask_fruit` as the active mask in downstream steps.
