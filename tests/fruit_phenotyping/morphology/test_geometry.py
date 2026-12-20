@@ -2,6 +2,8 @@ import numpy as np
 import pytest
 
 from traitly.fruit_phenotyping.morphology.geometry import compute_rotated_box, rotate_box, compute_axes
+from traitly.fruit_phenotyping.morphology.fruit import prepare_fruit_data
+from traitly.fruit_phenotyping.fruit_config import FruitConfig
 
 def test_compute_axes_rectangle():
     contour = np.array([[0, 0], [4, 0], [4, 3], [0, 3]], dtype=np.int32).reshape(-1, 1, 2)
@@ -45,3 +47,20 @@ def test_rotate_box_requires_image():
 
     with pytest.raises(ValueError, match="img must be provided when draw_box=True"):
         rotate_box(contour, draw_box=True)
+
+def test_prepare_fruit_data_missing_centroid():
+    contour = np.array([[0, 0], [8, 0], [8, 4], [0, 4]], dtype=np.int32).reshape(-1, 1, 2)
+
+    fruit = prepare_fruit_data(fruit_id=0, contours=[contour], fruit_centroids=[None], config=FruitConfig())
+
+    assert fruit is None
+
+def test_prepare_fruit_data_skips_contour_transformation(monkeypatch):
+
+    def unexpected_call(*args, **kwargs):
+        raise AssertionError("Contour transformation should be skipped")
+
+    monkeypatch.setattr("traitly.fruit_phenotyping.morphology.fruit.get_fruit_contour", unexpected_call)
+
+    result = prepare_fruit_data(fruit_id=0, contours=[], fruit_centroids=[None], config=FruitConfig())
+    assert result is None

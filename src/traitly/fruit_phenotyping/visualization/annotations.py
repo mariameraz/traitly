@@ -8,7 +8,8 @@ import cv2
 import numpy as np
 
 # Internal
-from ..morphology.structures import AxisResult, BoundingBoxResult
+from ..morphology.structures import AxisResult, BoundingBoxResult, FruitData
+from ..fruit_config import FruitConfig
 
 def draw_axes(
     img: np.ndarray,
@@ -40,3 +41,16 @@ def draw_rotated_box(
     Draw the rotated bounding box on an image in-place.
     """
     cv2.drawContours(img, [box.points], 0, box_color, box_thickness)
+
+def draw_fruit(
+    img: np.ndarray,
+    fruit: FruitData,
+    config: FruitConfig,
+) -> None:
+    """
+    Draw the fruit contour and centroid on an image in-place.
+    """
+    cv2.drawContours(img, [fruit.contour], -1, config.pericarp_ext_color, config.pericarp_ext_thickness)
+
+    cx, cy = (round(v) for v in fruit.centroid)
+    cv2.circle(img, (cx, cy), config.centroid_fruit_thickness, config.centroid_fruit_color, -1)

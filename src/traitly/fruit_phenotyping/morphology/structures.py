@@ -26,3 +26,9 @@ class BoundingBoxResult:
     length_px: float
     width_px: float
     points: np.ndarray
+
+@dataclass
+class FruitData:
+    contour_id: int
+    contour: np.ndarray
+    centroid: Tuple[float, float]

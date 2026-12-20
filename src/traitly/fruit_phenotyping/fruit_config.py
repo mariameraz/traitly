@@ -40,9 +40,10 @@ from .processing import (
     calculate_pericarp_thickness_radial
 )
 
-from .segmentation.contours import get_fruit_contour
 from .segmentation.mask import merge_locules_func
 from .results_image import ResultsImage
+from .morphology.fruit import prepare_fruit_data
+from .visualization.annotations import draw_fruit
 
 ##########################
 # Morphological analysis #
@@ -225,7 +226,7 @@ def _analyze_single_fruit_morphology(
     Analyze a single fruit and return its morphological metrics.
 
     Orchestrates the full per-fruit pipeline by calling, in order:
-    :func:`_prepare_fruit_data`, :func:`_calculate_fruit_metrics`,
+    :func:`prepare_fruit_data`, :func:`_calculate_fruit_metrics`,
     :func:`_process_locules`, :func:`_calculate_pericarp_metrics`,
     :func:`_calculate_symmetry_metrics`, :func:`_calculate_derived_metrics`,
     :func:`_annotate_fruit`, and :func:`_format_results`.
@@ -275,21 +276,21 @@ def _analyze_single_fruit_morphology(
     dict of {str : Any} or None
         Flat dictionary of all morphological metrics for the fruit as
         returned by :func:`_format_results`, or ``None`` if the fruit
-        centroid could not be determined in :func:`_prepare_fruit_data`.
+        centroid could not be determined in :func:`prepaare_fruit_data`.
     """
     # 1. Prepare fruit data
 
-    fruit_data = _prepare_fruit_data(
-        fruit_id, contours, fruit_centroids,
-        annotated_img, config
-    )
+    fruit_data = prepare_fruit_data(fruit_id=fruit_id, contours=contours,
+        fruit_centroids=fruit_centroids, config=config)
+
     if fruit_data is None:
         return None
 
+    draw_fruit(img=annotated_img, fruit=fruit_data, config=config)
 
     # 2. Calculate fruit metrics
     fruit_metrics = _calculate_fruit_metrics(
-        fruit_data['contour'],
+        fruit_data.contour,
         contours[fruit_id],
         px_per_cm,
         unit,
@@ -305,7 +306,7 @@ def _analyze_single_fruit_morphology(
         locule_metrics = _process_locules(
             locules,
             contours,
-            fruit_data['centroid'],
+            fruit_data.centroid,
             annotated_img,
             px_per_cm,
             config,
@@ -318,8 +319,8 @@ def _analyze_single_fruit_morphology(
         pericarp_metrics = _calculate_pericarp_metrics(
             locule_metrics['filtered_ids'],
             contours,
-            fruit_data['contour'],
-            fruit_data['centroid'],
+            fruit_data.contour,
+            fruit_data.centroid,
             annotated_img,
             img_shape,
             px_per_cm,
@@ -371,7 +372,7 @@ def _analyze_single_fruit_morphology(
 
     # 7. Annotate image
     _annotate_fruit(
-        fruit_data['contour'],
+        fruit_data.contour,
         sequential_id,
         locule_metrics['count'],
         annotated_img,
@@ -391,70 +392,7 @@ def _analyze_single_fruit_morphology(
         unit=unit
     )
 
-def _prepare_fruit_data(
-    fruit_id: int,
-    contours: List[np.ndarray],
-    fruit_centroids: List[Optional[Tuple[float, float]]],
-    annotated_img: np.ndarray,
-    config: FruitConfig,
-) -> Optional[Dict[str, Any]]:
-    """
-    Extract and prepare contour and centroid data for a single fruit.
 
-    Draws the external pericarp contour and fruit centroid marker onto
-    ``annotated_img`` in-place.
-
-    Retrieves the fruit contour via :func:`get_fruit_contour` and draws
-    it onto ``annotated_img`` using settings from ``config``. Also draws
-    the fruit centroid marker. Returns ``None`` early if the centroid is
-    unavailable, signalling that this fruit should be skipped.
-
-    Parameters
-    ----------
-    fruit_id : int
-        Index into ``contours`` identifying the fruit.
-    contours : list of np.ndarray
-        Full list of all detected contours.
-    fruit_centroids : list of tuple of float or None
-        Precomputed ``(cx, cy)`` centroids. Entry is ``None`` if the
-        centroid could not be computed for that contour.
-    annotated_img : np.ndarray
-        BGR image modified in-place with the fruit contour and centroid.
-    config : FruitConfig
-        Configuration with color and thickness settings.
-
-    Returns
-    -------
-    dict or None
-        Dictionary with keys:
-
-        - ``'contour'`` – processed fruit contour (np.ndarray).
-        - ``'centroid'`` – ``(cx, cy)`` tuple of float.
-
-        Returns ``None`` if ``fruit_centroids[fruit_id]`` is ``None``.
-    """
-
-    fruit_contour = get_fruit_contour(
-        fruit_id=fruit_id,
-        contours=contours,
-        contour_mode=config.contour_mode,
-        epsilon = config.epsilon
-    )
-
-    cv2.drawContours(annotated_img, [fruit_contour], -1, config.pericarp_ext_color,
-                     config.pericarp_ext_thickness)
-
-    fruit_centroid = fruit_centroids[fruit_id]
-    if fruit_centroid is None:
-        return None
-
-    cx, cy = (round(v) for v in fruit_centroid)
-    cv2.circle(annotated_img, (cx, cy), config.centroid_fruit_thickness, config.centroid_fruit_color, -1)
-
-    return {
-        'contour': fruit_contour,
-        'centroid': fruit_centroid,
-    }
 
 def _calculate_fruit_metrics(
     fruit_contour: np.ndarray,
