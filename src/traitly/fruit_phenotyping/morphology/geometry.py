@@ -8,76 +8,55 @@ area- and perimeter-based morphological metrics from fruit contours.
 All functions support dual-unit output (pixels and centimetres) via
 ``px_per_cm``; when ``None`` or invalid, centimetre values are ``NaN``.
 """
-# ============================================================================
-# STANDARD LIBRARY
-# ============================================================================
+#Standard
 from typing import Tuple, Optional, List
 
-# ============================================================================
-# THIRD-PARTY LIBRARIES
-# ============================================================================
+# Third party
 import cv2
 import numpy as np
 from scipy.spatial import ConvexHull
 from scipy.spatial.distance import pdist, squareform
 
-# ============================================================================
-# INTERNAL IMPORTS
-# ===========================================================================
+# Internal
 from ..segmentation.contours import get_fruit_contour, contour_pixel_area
+from ..visualization.annotations import draw_axes as annotate_axes
+from .structures import AxisResult
 
-#################################################################################################
-# Calculate minor axis (fruit width/length approximation)
-#################################################################################################
-def calculate_axes(
+def compute_axes(
     fruit_contour: np.ndarray,
     px_per_cm: Optional[float] = None,
-    img: Optional[np.ndarray] = None,
-    draw_axes: bool = False,
-    major_axis_color: Tuple[int, int, int] = (0, 159, 230), # orange
-    minor_axis_color: Tuple[int, int, int] = (233, 180, 86), # blue
-    axis_thickness: int = 2,
-) -> Tuple[float, float, float, float]:
+) -> AxisResult:
     """
-    Major axis: longest segment between two contour points.
-    Minor axis: longest chord perpendicular to the major axis,
-    computed exactly on the contour polygon.
+    Calculate the major and minor axes of a fruit contour.
 
-    Parameters
-    ----------
-    fruit_contour : np.ndarray
-        Contour points of shape ``(N, 1, 2)`` or ``(N, 2)``, as returned
-        by ``cv2.findContours`` or :func:`get_fruit_contour`.
-    px_per_cm : float or None, optional
-        Pixel-to-centimeter conversion factor. If ``None`` or invalid,
-        cm values are returned as ``NaN``. Default is ``None``.
-    img : np.ndarray or None, optional
-        BGR image modified in-place with axis lines when ``draw_axes=True``.
-        Default is ``None``.
-    draw_axes : bool, optional
-        Whether to draw the major and minor axes onto ``img``. Default
-        is ``False``.
-    major_axis_color : tuple of int, optional
-        BGR color for the major axis line. Default is orange ``(0,159,230)``.
-    minor_axis_color : tuple of int, optional
-        BGR color for the minor axis line. Default is blue ``(233, 180, 86)``.
-    axis_thickness : int, optional
-        Line thickness in pixels for both axis lines. Default is 2.
-    Returns (major_cm, minor_cm, major_px, minor_px).
+    The major axis is the longest segment between two contour
+    points. The minor axis is the longest chord perpendicular
+    to the major axis.
+
+    Returns
+    -------
+    AxisResult
+        Axis lengths in centimeters and pixels, together with
+        the endpoint coordinates of both axes.
     """
     # Use original fruit contour
     pts = fruit_contour.reshape(-1, 2).astype(np.float64)
     n = len(pts)
-    if n < 2:
-        return np.nan, np.nan, np.nan, np.nan
 
-    # Obtain the longest distance betwen all pair of the contour points (major axis)
+    if n < 2:
+        return AxisResult(np.nan, np.nan, np.nan, np.nan)
+
+    # Obtain the longest distance between all pairs of contour points
     d = pdist(pts)
     kmax = d.argmax()
     major_px = d[kmax]
+
     if major_px < 1e-10:
-        return np.nan, np.nan, np.nan, np.nan
-    row_starts = np.concatenate(([0], np.cumsum(np.arange(n - 1, 0, -1))))
+        return AxisResult(np.nan, np.nan, np.nan, np.nan)
+
+    row_starts = np.concatenate(
+        ([0], np.cumsum(np.arange(n - 1, 0, -1)))
+    )
     i = int(np.searchsorted(row_starts, kmax, side="right") - 1)
     j = int(i + 1 + kmax - row_starts[i])
 
@@ -91,31 +70,74 @@ def calculate_axes(
     rel = pts - pts[i]
     t, s = rel @ u, rel @ v
 
-    # Cut the polygon at the t of every vertex and find where each cut hits each edge
+    # Cut the polygon at the t of every vertex
     t1, s1 = np.roll(t, -1), np.roll(s, -1)
     dt = t1 - t
-    slope = np.divide(s1 - s, dt, out=np.zeros_like(dt), where=dt != 0)
+    slope = np.divide(
+        s1 - s, dt,
+        out=np.zeros_like(dt),
+        where=dt != 0,
+    )
+
     t_lo, t_hi = np.minimum(t, t1), np.maximum(t, t1)
     tk = t[:, None]
-    hit = (tk >= t_lo) & (tk <= t_hi) # (N, N)
-    s_cut = s + (tk - t) * slope # (N, N)
+    hit = (tk >= t_lo) & (tk <= t_hi)
+    s_cut = s + (tk - t) * slope
 
     s_hi = np.where(hit, s_cut, -np.inf).max(axis=1)
     s_lo = np.where(hit, s_cut, np.inf).min(axis=1)
     k = np.argmax(s_hi - s_lo)
     minor_px = s_hi[k] - s_lo[k]
 
-    if draw_axes and img is not None:
-        def line(a, b, color):
-            cv2.line(img, tuple(map(int, np.round(a))), tuple(map(int, np.round(b))),
-                     color, axis_thickness)
-        base = pts[i] + t[k] * u
-        line(pts[i], pts[j], major_axis_color)
-        line(base + s_hi[k] * v, base + s_lo[k] * v, minor_axis_color)
+    # Axis endpoints
+    base = pts[i] + t[k] * u
 
+    major_points = (pts[i].copy(), pts[j].copy())
+    minor_points = (
+        base + s_hi[k] * v,
+        base + s_lo[k] * v,
+    )
+
+    # Pixel to centimeter conversion
     valid = isinstance(px_per_cm, (int, float)) and px_per_cm > 0
     scale = 1.0 / px_per_cm if valid else np.nan
-    return major_px * scale, minor_px * scale, major_px, minor_px
+
+    return AxisResult(
+        major_cm=major_px * scale,
+        minor_cm=minor_px * scale,
+        major_px=major_px,
+        minor_px=minor_px,
+        major_points=major_points,
+        minor_points=minor_points,
+    )
+
+
+def calculate_axes(
+    fruit_contour: np.ndarray,
+    px_per_cm: Optional[float] = None,
+    img: Optional[np.ndarray] = None,
+    draw_axes: bool = False,
+    major_axis_color: Tuple[int, int, int] = (0, 159, 230), # orange
+    minor_axis_color: Tuple[int, int, int] = (233, 180, 86), # blue
+    axis_thickness: int = 2,
+) -> Tuple[float, float, float, float]:
+    """
+    Calculate major and minor axis lengths and optionally
+    draw them on an image.
+    """
+    axes = compute_axes(fruit_contour, px_per_cm)
+
+    if draw_axes and img is not None:
+
+        annotate_axes(
+            img=img,
+            axes=axes,
+            major_axis_color=major_axis_color,
+            minor_axis_color=minor_axis_color,
+            axis_thickness=axis_thickness,
+        )
+
+    return (axes.major_cm, axes.minor_cm, axes.major_px, axes.minor_px)
 
 #################################################################################################
 # Determine rotated bounding box around fruits
