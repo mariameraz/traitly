@@ -19,8 +19,7 @@ from scipy.spatial.distance import pdist, squareform
 
 # Internal
 from ..segmentation.contours import get_fruit_contour, contour_pixel_area
-from ..visualization.annotations import draw_axes as annotate_axes
-from .structures import AxisResult
+from .structures import AxisResult, BoundingBoxResult
 
 def compute_axes(
     fruit_contour: np.ndarray,
@@ -128,6 +127,7 @@ def calculate_axes(
     axes = compute_axes(fruit_contour, px_per_cm)
 
     if draw_axes and img is not None:
+        from ..visualization.annotations import draw_axes as annotate_axes
 
         annotate_axes(
             img=img,
@@ -139,9 +139,53 @@ def calculate_axes(
 
     return (axes.major_cm, axes.minor_cm, axes.major_px, axes.minor_px)
 
-#################################################################################################
-# Determine rotated bounding box around fruits
-#################################################################################################
+def compute_rotated_box(
+    contour: np.ndarray,
+    px_per_cm: Optional[float] = None,
+) -> BoundingBoxResult:
+    """
+    Calculate the minimum-area rotated bounding box of a contour.
+
+    Returns
+    -------
+    BoundingBoxResult
+        Bounding box dimensions in centimeters and pixels,
+        together with the coordinates of its four corners.
+    """
+    # Compute the smallest rotated rectangle
+    rotated_rect = cv2.minAreaRect(contour)
+
+    # Obtain rectangle dimensions in pixels
+    _, (width_px, height_px), _ = rotated_rect
+
+    # Obtain the four corner points
+    box_points = cv2.boxPoints(rotated_rect)
+    box_points = box_points.astype(int)
+
+    # Determine length and width
+    box_length_px = max(width_px, height_px)
+    box_width_px = min(width_px, height_px)
+
+    # Pixel to centimeter conversion
+    if (
+        px_per_cm is not None
+        and isinstance(px_per_cm, (int, float))
+        and px_per_cm > 0
+    ):
+        inv_px_per_cm = 1.0 / px_per_cm
+        box_length_cm = box_length_px * inv_px_per_cm
+        box_width_cm = box_width_px * inv_px_per_cm
+    else:
+        box_length_cm = np.nan
+        box_width_cm = np.nan
+
+    return BoundingBoxResult(
+        length_cm=box_length_cm,
+        width_cm=box_width_cm,
+        length_px=box_length_px,
+        width_px=box_width_px,
+        points=box_points,
+    )
 
 def rotate_box(
     contour: np.ndarray,
@@ -151,88 +195,23 @@ def rotate_box(
     box_color: Tuple[int, int, int] = (255, 180, 0),
     box_thickness: int = 3,
 ) -> Tuple[float, float, float, float]:
-    """
-    Calculate the minimum-area rotated bounding box of a contour.
-
-    Wraps ``cv2.minAreaRect`` and ``cv2.boxPoints`` to compute the tightest
-    axis-independent rectangle enclosing ``contour``. The longer side is
-    always assigned as the length and the shorter side as the width,
-    regardless of orientation. The box is optionally drawn onto ``img``
-    in-place via ``cv2.drawContours``.
-
-    Parameters
-    ----------
-    contour : np.ndarray
-        Contour of the object (e.g., fruit) as returned by
-        ``cv2.findContours``.
-    px_per_cm : float or None, optional
-        Pixel-to-centimeter conversion factor. If ``None`` or invalid,
-        cm values are returned as ``NaN``. Default is ``None``.
-    img : np.ndarray or None, optional
-        BGR image modified in-place with the bounding box when
-        ``draw_box=True``. Default is ``None``.
-    draw_box : bool, optional
-        Whether to draw the rotated bounding box onto ``img``. Raises
-        ``ValueError`` if ``True`` and ``img`` is ``None``.
-        Default is ``False``.
-    box_color : tuple of int, optional
-        BGR color for the bounding box lines. Default is ``(255, 180, 0)``.
-    box_thickness : int, optional
-        Line thickness in pixels for the bounding box. Default is 3.
-
-    Returns
-    -------
-    tuple of float
-        ``(box_length_cm, box_width_cm, box_length_px, box_width_px)`` where:
-
-        - ``box_length_cm`` – longer side in centimetres, or ``NaN`` if
-          ``px_per_cm`` is ``None`` or invalid.
-        - ``box_width_cm`` – shorter side in centimetres, or ``NaN`` if
-          ``px_per_cm`` is ``None`` or invalid.
-        - ``box_length_px`` – longer side in pixels.
-        - ``box_width_px`` – shorter side in pixels.
-
-    Raises
-    ------
-    ValueError
-        If ``draw_box=True`` and ``img`` is ``None``.
-
-    Notes
-    -----
-    The bounding box is rotation-invariant: it is fitted to the contour's
-    orientation, not to the image axes.
-    """
 
     if draw_box and img is None:
         raise ValueError("img must be provided when draw_box=True")
 
-    # Compute the smallest rotated rectangle that encloses the contour (fruit)
-    rotated_rect = cv2.minAreaRect(contour)
-
-    # Obtain the width and height in pixels of the computed rectangle
-    (center, (width_px, height_px), angle) = rotated_rect
-
-    # Convert the rotated box into its 4 corner points
-    box_points = cv2.boxPoints(rotated_rect)
-    box_points = box_points.astype(int)
-
-    # Determine the length (maximum value) and width (minimum value)
-    box_length_px = max(width_px, height_px)
-    box_width_px = min(width_px, height_px)
-
-    if px_per_cm is not None and isinstance(px_per_cm, (int, float)) and px_per_cm > 0:
-        inv_px_per_cm = 1.0 / px_per_cm
-        box_length_cm = box_length_px * inv_px_per_cm
-        box_width_cm = box_width_px * inv_px_per_cm
-    else:
-        box_length_cm = np.nan
-        box_width_cm = np.nan
+    box = compute_rotated_box(contour, px_per_cm)
 
     if draw_box:
-        # Draw the rotated box on the image as a light blue rectangle
-        cv2.drawContours(img, [box_points], 0, box_color, box_thickness)
+        from ..visualization.annotations import draw_rotated_box
 
-    return box_length_cm, box_width_cm, box_length_px, box_width_px
+        draw_rotated_box(
+            img=img,
+            box=box,
+            box_color=box_color,
+            box_thickness=box_thickness,
+        )
+
+    return (box.length_cm, box.width_cm, box.length_px, box.width_px)
 
 
 def get_fruit_morphology(

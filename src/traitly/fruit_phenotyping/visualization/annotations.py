@@ -8,7 +8,7 @@ import cv2
 import numpy as np
 
 # Internal
-from ..morphology.structures import AxisResult
+from ..morphology.structures import AxisResult, BoundingBoxResult
 
 def draw_axes(
     img: np.ndarray,
@@ -21,16 +21,22 @@ def draw_axes(
     Draw the major and minor axes on an image in-place.
     """
     def line(a, b, color):
-        cv2.line(
-            img,
-            tuple(map(int, np.round(a))),
-            tuple(map(int, np.round(b))),
-            color,
-            axis_thickness,
-        )
+        cv2.line(img, tuple(map(int, np.round(a))), tuple(map(int, np.round(b))), color, axis_thickness)
 
     if axes.major_points is not None:
         line(*axes.major_points, major_axis_color)
 
     if axes.minor_points is not None:
         line(*axes.minor_points, minor_axis_color)
+
+
+def draw_rotated_box(
+    img: np.ndarray,
+    box: BoundingBoxResult,
+    box_color: Tuple[int, int, int] = (255, 180, 0),
+    box_thickness: int = 3,
+) -> None:
+    """
+    Draw the rotated bounding box on an image in-place.
+    """
+    cv2.drawContours(img, [box.points], 0, box_color, box_thickness)
