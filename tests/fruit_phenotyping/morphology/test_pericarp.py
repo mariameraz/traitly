@@ -1,0 +1,218 @@
+import cv2
+import numpy as np
+import pytest
+
+from traitly.fruit_phenotyping.morphology.pericarp import calculate_pericarp_thickness_radial
+
+
+C = (150, 150)
+SHAPE = (300, 300)
+
+KEYS_PX = {"outer_pericarp_mean_thickness_px",
+    "outer_pericarp_std_thickness_px",
+    "outer_pericarp_cv_thickness",
+    "fruit_lobedness_px"}
+
+
+def _make_contour(points):
+    """Create a contour in OpenCV format."""
+    return np.array(points, dtype=np.int32).reshape(-1, 1, 2)
+
+
+def _ellipse(center, axes, angle=0):
+    """Generate an elliptical contour."""
+    return cv2.ellipse2Poly(center, axes, angle, 0, 360, 1).reshape(-1, 1, 2)
+
+
+def _circle(center, radius):
+    """Generate a circular contour."""
+    return _ellipse(center, (radius, radius))
+
+
+@pytest.fixture
+def concentric_contours():
+    """Generate concentric circular contours with known radii."""
+    outer_contour = _circle((100, 100), 60)
+    inner_contour = _circle((100, 100), 40)
+
+    return outer_contour, inner_contour
+
+
+@pytest.fixture
+def square_outer_contour():
+    """Generate a square outer contour centered at (50, 50)."""
+    return _make_contour([(10, 10), (90, 10), (90, 90), (10, 90)])
+
+
+def test_output_keys_and_types_in_pixels():
+    res = calculate_pericarp_thickness_radial(_circle(C, 100), _circle(C, 60), C, SHAPE)
+    assert set(res) == KEYS_PX
+    assert all(isinstance(v, float) for v in res.values())
+
+
+def test_pericarp_thickness_concentric_circles(concentric_contours):
+    outer, inner = concentric_contours
+
+    result = calculate_pericarp_thickness_radial(
+        outer_contour=outer,
+        inner_contour=inner,
+        fruit_centroid=(100.0, 100.0),
+        img_shape=(200, 200),
+        num_rays=180,
+        px_per_cm=None)
+
+    assert result["outer_pericarp_mean_thickness_px"] == pytest.approx(20.0, abs=1.5)
+    assert result["outer_pericarp_std_thickness_px"] < 2.0
+    assert result["fruit_lobedness_px"] < 2.0
+
+
+@pytest.mark.parametrize("num_rays", [36, 90, 180, 360])
+def test_num_rays_does_not_change_result_much(num_rays):
+    res = calculate_pericarp_thickness_radial(_circle(C, 100), _circle(C, 60), C, SHAPE,
+        num_rays=num_rays)
+
+    assert res["outer_pericarp_mean_thickness_px"] == pytest.approx(40, abs=3)
+
+
+@pytest.mark.parametrize("angle", [30, 45, 90, 135])
+def test_rotation_invariance(angle):
+    c = (200, 200)
+
+    base = calculate_pericarp_thickness_radial(_ellipse(c, (120, 70), 0), _ellipse(c, (80, 35), 0), c,
+        (400, 400))
+
+    rot = calculate_pericarp_thickness_radial(_ellipse(c, (120, 70), angle), _ellipse(c, (80, 35), angle),
+        c, (400, 400))
+
+    for k in ("outer_pericarp_mean_thickness_px", "fruit_lobedness_px"):
+        assert rot[k] == pytest.approx(base[k], rel=0.05, abs=1.5)
+
+
+def test_translation_invariance():
+    c1, c2 = (150, 150), (350, 300)
+
+    r1 = calculate_pericarp_thickness_radial(_ellipse(c1, (100, 70)), _ellipse(c1, (60, 30)), c1,
+        (300, 300))
+
+    r2 = calculate_pericarp_thickness_radial(_ellipse(c2, (100, 70)), _ellipse(c2, (60, 30)),
+        c2, (600, 600))
+
+    for k in r1:
+        assert r2[k] == pytest.approx(r1[k], abs=1e-6)
+
+
+def test_float_centroid_is_accepted():
+    res = calculate_pericarp_thickness_radial(_circle(C, 100), _circle(C, 60), (150.4, 149.7),
+        SHAPE)
+
+    assert res["outer_pericarp_mean_thickness_px"] == pytest.approx(40, abs=4)
+
+def test_cm_conversion_matches_px():
+    args = (_circle(C, 100), _circle(C, 60), C, SHAPE)
+
+    px = calculate_pericarp_thickness_radial(*args)
+    cm = calculate_pericarp_thickness_radial(*args, px_per_cm=50.0)
+
+    assert cm["outer_pericarp_mean_thickness_cm"] == pytest.approx(
+        px["outer_pericarp_mean_thickness_px"] / 50)
+
+    assert cm["outer_pericarp_std_thickness_cm"] == pytest.approx(
+        px["outer_pericarp_std_thickness_px"] / 50)
+
+    assert cm["fruit_lobedness_cm"] == pytest.approx(
+        px["fruit_lobedness_px"] / 50)
+
+    # CV should not have dimensions
+    assert cm["outer_pericarp_cv_thickness"] == pytest.approx(
+        px["outer_pericarp_cv_thickness"])
+
+
+@pytest.mark.parametrize("bad", [None, 0, -3.0, "abc"])
+def test_invalid_px_per_cm_falls_back_to_pixels(bad):
+    res = calculate_pericarp_thickness_radial(_circle(C, 100), _circle(C, 60),
+        C, SHAPE, px_per_cm=bad)
+
+    assert set(res) == KEYS_PX
+
+def test_pericarp_thickness_convex_inner_contour(square_outer_contour):
+    inner_contour = _make_contour([(30, 30), (70, 30), (70, 70), (30, 70)])
+
+    result = calculate_pericarp_thickness_radial(
+        outer_contour=square_outer_contour,
+        inner_contour=inner_contour,
+        fruit_centroid=(50.0, 50.0),
+        img_shape=(100, 100),
+        num_rays=1)
+
+    assert result["outer_pericarp_mean_thickness_px"] == 20.0
+
+
+def test_pericarp_thickness_nonconvex_inner_contour(square_outer_contour):
+    # Non-convex contour with multiple intersections
+    # along the ray at angle zero
+    inner_contour = _make_contour([(40, 40), (55, 40), (55, 60), (65, 60), (65, 40),
+        (75, 40), (75, 70), (40, 70)])
+
+    result = calculate_pericarp_thickness_radial(
+        outer_contour=square_outer_contour,
+        inner_contour=inner_contour,
+        fruit_centroid=(50.0, 50.0),
+        img_shape=(100, 100),
+        num_rays=1)
+
+    # The last intersection with the inner region is at x=75.
+    # Thickness = (90 - 50) - (75 - 50) = 15 px.
+    assert result["outer_pericarp_mean_thickness_px"] == 15.0
+
+
+def test_pericarp_thickness_no_inner_intersection(square_outer_contour):
+    # Inner contour outside the sampled ray
+    inner_contour = _make_contour([(30, 20), (40, 20), (40, 30), (30, 30)])
+
+    result = calculate_pericarp_thickness_radial(
+        outer_contour=square_outer_contour,
+        inner_contour=inner_contour,
+        fruit_centroid=(50.0, 50.0),
+        img_shape=(100, 100),
+        num_rays=1)
+
+    # No inner intersection: thickness equals the outer radius.
+    assert result["outer_pericarp_mean_thickness_px"] == 40.0
+
+def test_no_valid_rays_returns_nan():
+    """Inner > outer, therefore no valid rays."""
+    res = calculate_pericarp_thickness_radial(_circle(C, 60), _circle(C, 100),
+        C, SHAPE)
+
+    assert set(res) == KEYS_PX
+    assert all(np.isnan(v) for v in res.values())
+
+
+def test_pericarp_thickness_no_valid_thickness(square_outer_contour):
+    # Identical inner and outer boundaries
+    result = calculate_pericarp_thickness_radial(
+        outer_contour=square_outer_contour,
+        inner_contour=square_outer_contour.copy(),
+        fruit_centroid=(50.0, 50.0),
+        img_shape=(100, 100),
+        num_rays=1)
+
+    assert all(np.isnan(value) for value in result.values())
+
+
+def test_fruit_touching_image_border_does_not_crash():
+    c = (30, 30)
+
+    res = calculate_pericarp_thickness_radial(_circle(c, 50), _circle(c, 20), c,(200, 200))
+
+    assert np.isfinite(res["outer_pericarp_mean_thickness_px"])
+    assert res["outer_pericarp_mean_thickness_px"] > 0
+
+
+def test_inputs_are_not_modified():
+    outer, inner = _circle(C, 100), _circle(C, 60)
+    outer_copy, inner_copy = outer.copy(), inner.copy()
+    calculate_pericarp_thickness_radial(outer, inner, C, SHAPE)
+
+    np.testing.assert_array_equal(outer, outer_copy)
+    np.testing.assert_array_equal(inner, inner_copy)

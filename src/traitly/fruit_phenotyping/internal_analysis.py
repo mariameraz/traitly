@@ -843,7 +843,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             Default is None.
         num_rays : int, optional
             Number of rays for radial pericarp thickness estimation forwarded
-            to :func:`~traitly.fruit_phenotyping.processing.calculate_pericarp_thickness_radial`.
+            to :func:`~traitly.fruit_phenotyping.morphology.pericarp.calculate_pericarp_thickness_radial`.
             Default is 90.
         pericarp_int_color : tuple of int, optional
             BGR color for the internal pericarp contour overlay. Default is

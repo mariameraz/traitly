@@ -11,7 +11,6 @@ import pytest
 # INTERNAL
 # ============================================================================
 from traitly.fruit_phenotyping.processing import (
-    calculate_pericarp_thickness_radial,
     get_internal_pericarp_area,
     annotate_all_fruits,
 )
@@ -20,6 +19,8 @@ from traitly.fruit_phenotyping.segmentation.contours import (
     get_internal_pericarp_contour,
     transform_contour,
 )
+
+from traitly.fruit_phenotyping.morphology.pericarp import calculate_pericarp_thickness_radial
 
 from traitly.fruit_phenotyping.morphology.geometry import calculate_fruit_centroids
 ## Helpers (create 'fake' contours for the tests)

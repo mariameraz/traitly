@@ -16,16 +16,14 @@ import cv2
 import numpy as np
 
 # Internal
-from .processing import (
-    get_internal_pericarp_area,
-    calculate_pericarp_thickness_radial
-)
+from .processing import get_internal_pericarp_area
 from .morphology.config import FruitConfig
 from .morphology.geometry import calculate_fruit_centroids
 from .morphology.fruit import prepare_fruit_data, calculate_fruit_metrics
 from .morphology.structures import LoculeData, LoculeMetricsResult
 from .morphology.locules import (
     precalculate_locules_data, calculate_locule_statistics, process_locules)
+from .morphology.pericarp import calculate_pericarp_thickness_radial
 from .results_image import ResultsImage
 from .visualization.annotations import draw_fruit, draw_axes, draw_rotated_box, draw_locules
 
@@ -385,7 +383,7 @@ def _calculate_pericarp_metrics(
     Computes the total internal fruit area via :func:`get_internal_pericarp_area`,
     retrieves the internal contour via :func:`get_internal_pericarp_contour`,
     and estimates radial pericarp thickness via
-    :func:`calculate_pericarp_thickness_radial`. The internal pericarp
+    :func:`morphology.locules.calculate_pericarp_thickness_radial`. The internal pericarp
     contour is drawn onto ``annotated_img`` in-place by
     :func:`get_internal_pericarp_area`.
 
@@ -401,23 +399,23 @@ def _calculate_pericarp_metrics(
         :func:`get_internal_pericarp_contour`.
     fruit_contour : np.ndarray
         Processed outer fruit contour forwarded to
-        :func:`calculate_pericarp_thickness_radial` as the outer boundary.
+        :func:`morphology.locules.calculate_pericarp_thickness_radial` as the outer boundary.
     fruit_centroid : tuple of float
         ``(cx, cy)`` centroid of the fruit used as the ray origin by
-        :func:`calculate_pericarp_thickness_radial`.
+        :func:`morphology.locules.calculate_pericarp_thickness_radial`.
     annotated_img : np.ndarray
         BGR image modified in-place by :func:`get_internal_pericarp_area`
         with the internal pericarp contour overlay.
     img_shape : tuple of int
         ``(height, width)`` of the image, forwarded to
-        :func:`calculate_pericarp_thickness_radial`.
+        :func:`morphology.locules.calculate_pericarp_thickness_radial`.
     px_per_cm : float or None
         Pixel-to-centimeter conversion factor forwarded to
         :func:`get_internal_pericarp_area` and
-        :func:`calculate_pericarp_thickness_radial`. ``None`` means pixel
+        :func:`morphology.locules.calculate_pericarp_thickness_radial`. ``None`` means pixel
         units.
     config : FruitConfig
-        Configuration forwarded to :func:`calculate_pericarp_thickness_radial`
+        Configuration forwarded to :func:`morphology.locules.calculate_pericarp_thickness_radial`
         for :attr:`~FruitConfig.num_rays`.
     unit : str
         Active measurement unit, either ``'cm'`` or ``'px'``. Controls
@@ -434,7 +432,7 @@ def _calculate_pericarp_metrics(
     dict of {str : float}
         Dictionary with ``internal_cavity_area_{unit_suffix}`` and
         radial thickness statistics from
-        :func:`calculate_pericarp_thickness_radial`, all keyed by the
+        :func:`morphology.locules.calculate_pericarp_thickness_radial`, all keyed by the
         active unit suffix.
     """
 
