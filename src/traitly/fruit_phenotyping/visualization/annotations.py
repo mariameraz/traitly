@@ -260,16 +260,11 @@ def annotate_all_fruits(
         # Obtain the internal contour only when locules are available
         inner_contour = None
         if valid_locule_ids:
-            # Reuse previously calculated internal cavity contour
             if inner_contours is not None and fruit_id in inner_contours:
                 inner_contour = inner_contours[fruit_id]
-
-            elif locule_ids:
-                # Calculate only when the contour is not already available
-                inner_contour = get_internal_pericarp_contour(locule_ids, contours, fruit_id=fruit_id,
-                    img_shape=annotated_img.shape[:2], dilation_factor=dilation_factor)
             else:
-                inner_contour = None
+                inner_contour = get_internal_pericarp_contour(locules=valid_locule_ids, contours=contours,
+                    fruit_id=fruit_id, img_shape=img_shape, dilation_factor=dilation_factor)
 
         annotate_fruit(
             img=annotated_img,
