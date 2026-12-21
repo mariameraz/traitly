@@ -1222,6 +1222,9 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         else:
             mask = self.workspace.mask_fruit
 
+        # Store internal cavity contours for annotation
+        inner_contours = {} if self._annotate else None
+
         if get_color_histogram:
             color_results = get_fruit_color_histograms(
                 img=self.workspace.img,
@@ -1234,7 +1237,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
                 color_space=color_space,
                 renumber=True,
                 normalize=False,
-                dark_threshold=dark_thresh,
+                dark_threshold=dark_thresh
             )
 
             self.results.color_results = pd.DataFrame(color_results)
@@ -1251,7 +1254,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
                 color_space=color_space,
                 dilation_factor=self.workspace.dilation_factor,
                 dark_threshold=dark_thresh,
-            )
+                inner_contours=inner_contours)
 
             df = pd.concat(
                 {
@@ -1292,7 +1295,8 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
                 config=config,
                 pericarp_int_color=pericarp_int_color,
                 pericarp_int_thickness=pericarp_int_thickness,
-                dilation_factor=self.workspace.dilation_factor)
+                dilation_factor=self.workspace.dilation_factor,
+                inner_contours=inner_contours)
 
             if plot:
                 plt.figure(figsize=plot_size)

@@ -1,6 +1,11 @@
 import pytest
 
+import cv2
+
 from traitly.fruit_phenotyping.segmentation.tissue_mask import build_fruit_tissue_masks, TISSUES
+from traitly.fruit_phenotyping.color_analysis import analyze_all_fruits_color
+from traitly.fruit_phenotyping.morphology.config import FruitConfig
+from traitly.fruit_phenotyping.visualization import annotations
 
 import numpy as np
 import pytest
@@ -33,3 +38,51 @@ def test_individual_tissue_matches_all_tissues(synthetic_fruit, tissue):
     assert set(individual.masks) == {tissue}
 
     np.testing.assert_array_equal(individual.masks[tissue], all_tissues.masks[tissue])
+
+
+
+def test_annotation_reuses_inner_contour(synthetic_fruit, monkeypatch):
+    mask, contours = synthetic_fruit
+    fruit_map = {0: [1, 2]}
+
+    img = np.full((*mask.shape, 3), 100, dtype=np.uint8)
+    config = FruitConfig(label_position="none")
+
+    inner_contours = {}
+
+    analyze_all_fruits_color(
+        img=img,
+        mask=mask,
+        contours=contours,
+        fruit_locule_map=fruit_map,
+        inner_contours=inner_contours)
+
+    assert 0 in inner_contours
+    assert inner_contours[0] is not None
+
+    expected = img.copy()
+
+    annotations.annotate_all_fruits(
+        fruit_locule_map=fruit_map,
+        contours=contours,
+        annotated_img=expected,
+        config=config)
+
+    def unexpected_call(*args, **kwargs):
+        pytest.fail("Internal cavity contour was recalculated")
+
+    monkeypatch.setattr(
+        annotations,
+        "get_internal_pericarp_contour",
+        unexpected_call)
+
+    actual = img.copy()
+
+    annotations.annotate_all_fruits(
+        fruit_locule_map=fruit_map,
+        contours=contours,
+        annotated_img=actual,
+        config=config,
+        inner_contours=inner_contours)
+
+    np.testing.assert_array_equal(expected, actual)

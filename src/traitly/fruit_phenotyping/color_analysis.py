@@ -40,7 +40,8 @@ def analyze_all_fruits_color(img: np.ndarray,
                             renumber: bool = True,
                             color_space: str = 'all',
                             dilation_factor: Optional[float] = None,
-                            dark_threshold: int = 0
+                            dark_threshold: int = 0,
+                            inner_contours: Optional[Dict[int, Optional[np.ndarray]]] = None,
                     ) -> Dict[int, Dict[str, Dict[str, float]]]:
     """
     Analyze color features for all fruits in the fruit-locule map.
@@ -125,6 +126,11 @@ def analyze_all_fruits_color(img: np.ndarray,
             locule_ids=locule_indices,
             tissues=tissues_to_extract,
             dilation_factor=dilation_factor)
+
+        # Keep previously calculated cavity contours for annotation
+        if inner_contours is not None:
+            if tissues_to_extract & {"internal_pericarp", "outer_pericarp"}:
+                inner_contours[original_fruit_id] = tissue_result.inner_contour
 
         x, y, w, h = tissue_result.bounding_box
         roi_raw = img[y:y+h, x:x+w]
