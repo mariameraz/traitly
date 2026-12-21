@@ -2,8 +2,10 @@ import cv2
 import numpy as np
 import pytest
 
-from traitly.fruit_phenotyping.morphology.pericarp import calculate_pericarp_thickness_radial
-
+from traitly.fruit_phenotyping.morphology.pericarp import (
+    calculate_pericarp_thickness_radial,
+    calculate_internal_cavity_area
+)
 
 C = (150, 150)
 SHAPE = (300, 300)
@@ -28,6 +30,12 @@ def _circle(center, radius):
     """Generate a circular contour."""
     return _ellipse(center, (radius, radius))
 
+
+def _rect_contour(x, y, w, h):
+    mask = np.zeros((200, 200), dtype=np.uint8)
+    cv2.rectangle(mask, (x, y), (x + w, y + h), 255, -1)
+    cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    return cnts[0]
 
 @pytest.fixture
 def concentric_contours():
@@ -216,3 +224,52 @@ def test_inputs_are_not_modified():
 
     np.testing.assert_array_equal(outer, outer_copy)
     np.testing.assert_array_equal(inner, inner_copy)
+
+#################################################################################################
+# Internal cavity area
+#################################################################################################
+
+def test_internal_cavity_pixel_area():
+    inner_contour = _make_contour([(10, 10), (20, 10), (20, 20), (10, 20)])
+    area_cm2, area_px2 = calculate_internal_cavity_area(inner_contour=inner_contour)
+
+    # Pixel count includes the contour boundary: 11 x 11 pixels
+    assert area_px2 == 121
+    assert np.isnan(area_cm2)
+
+def test_internal_cavity_area_conversion():
+    inner_contour = _make_contour([(10, 10), (20, 10), (20, 20), (10, 20)])
+    area_cm2, area_px2 = calculate_internal_cavity_area(inner_contour=inner_contour, px_per_cm=10.0)
+
+    assert area_px2 == 121
+    assert area_cm2 == pytest.approx(1.21)
+
+def test_internal_cavity_empty_contour():
+    area_cm2, area_px2 = calculate_internal_cavity_area(inner_contour=np.array([]))
+
+    assert np.isnan(area_cm2)
+    assert np.isnan(area_px2)
+
+@pytest.mark.parametrize("bad", [None, 0, -3.0, "abc"])
+def test_internal_cavity_invalid_calibration(bad, square_outer_contour
+):
+    area_cm2, area_px2 = calculate_internal_cavity_area(inner_contour=square_outer_contour,
+        px_per_cm=bad)
+
+    assert np.isnan(area_cm2)
+    assert area_px2 == 81 * 81
+
+def test_internal_cavity_area_preserves_contour(
+    square_outer_contour):
+    original = square_outer_contour.copy()
+    calculate_internal_cavity_area(inner_contour=square_outer_contour)
+    np.testing.assert_array_equal(square_outer_contour, original)
+
+def test_internal_cavity_nonconvex_area():
+    # Non-convex contour with a rectangular indentation
+    inner_contour = _make_contour([(10, 10), (30, 10), (30, 20), (20, 20), (20, 30), (10, 30)])
+
+    _, area_px2 = calculate_internal_cavity_area(inner_contour=inner_contour)
+
+    # Full square minus the missing 10 x 10 pixel region
+    assert area_px2 == (21 * 21) - (10 * 10)

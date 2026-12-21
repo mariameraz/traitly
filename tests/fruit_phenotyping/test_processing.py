@@ -11,7 +11,6 @@ import pytest
 # INTERNAL
 # ============================================================================
 from traitly.fruit_phenotyping.processing import (
-    get_internal_pericarp_area,
     annotate_all_fruits,
 )
 
@@ -96,18 +95,6 @@ def test_get_internal_pericarp_contour_convex_hull():
     c2 = _rect_contour(50, 50, 20, 20)
     result = get_internal_pericarp_contour([0, 1], [c1, c2])
     assert len(result) > 0
-
-def test_get_internal_pericarp_area_no_locules():
-    cnt = _rect_contour(10, 10, 30, 30)
-    area_cm, area_px, hull = get_internal_pericarp_area([], [cnt])
-    assert np.isnan(area_cm)
-    assert np.isnan(area_px)
-
-def test_get_internal_pericarp_area_requires_img_when_draw():
-    cnt = _rect_contour(10, 10, 30, 30)
-    with pytest.raises(ValueError):
-        get_internal_pericarp_area([0], [cnt], draw_inner_pericarp=True, img=None)
-
 
 def test_annotate_all_fruits_invalid_label_position():
     cnt = _rect_contour(10, 10, 30, 30)

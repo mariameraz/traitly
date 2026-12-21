@@ -77,3 +77,16 @@ def draw_locules(
         cv2.circle(
             img, (int(cx), int(cy)),
             radius=config.centroid_locule_thickness, color=config.centroid_locule_color, thickness=-1)
+
+
+def draw_internal_pericarp(
+    img: np.ndarray,
+    inner_contour: np.ndarray,
+    contour_color: Tuple[int, int, int] = (0, 240, 240),
+    contour_thickness: int = 2,
+) -> None:
+    """Draw the internal pericarp contour on an image in-place."""
+    if len(inner_contour) == 0:
+        return
+
+    cv2.drawContours(img, [inner_contour], -1, contour_color, contour_thickness)

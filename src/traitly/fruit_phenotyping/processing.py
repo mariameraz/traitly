@@ -22,61 +22,12 @@ import numpy as np
 
 # Internal imports
 from traitly.utils.constants import label_positions
-from .segmentation.contours import (
-    get_internal_pericarp_contour,
-    contour_pixel_area,
-    locule_pixel_area,
+from .segmentation.contours import get_internal_pericarp_contour
+
+from .morphology.pericarp import (
+    calculate_internal_cavity_area,
+    calculate_pericarp_thickness_radial,
 )
-
-
-#################################################################################################
-# Get internal pericarp area and draw it
-#################################################################################################
-
-def get_internal_pericarp_area(
-    locules: List[int],
-    contours: List[np.ndarray],
-    px_per_cm: Optional[float] = None,
-    img: Optional[np.ndarray] = None,
-    draw_inner_pericarp: bool = False,
-    contour_thickness: int = 2,
-    contour_color: Tuple[int, int, int] = (0, 240, 240),
-    dilation_factor: Optional[float] = None,
-    img_shape: Optional[Tuple] = None,
-    fruit_id: Optional[int] = None
-) -> Tuple[float, float]:
-    if dilation_factor is not None and dilation_factor <= 0:
-        raise ValueError(f"dilation_factor must be positive, got {dilation_factor}")
-
-    if draw_inner_pericarp and img is None:
-        raise ValueError("img cannot be None when draw_inner_pericarp=True")
-
-    if not locules:
-        return np.nan, np.nan, np.array([])
-
-    hull = get_internal_pericarp_contour(
-        locules,
-        contours,
-        dilation_factor=dilation_factor,
-        img_shape=img_shape,
-        fruit_id=fruit_id
-    )
-
-    if len(hull) == 0:
-        return np.nan, np.nan, np.array([])
-
-    if draw_inner_pericarp:
-        cv2.drawContours(img, [hull], -1, contour_color, contour_thickness)
-
-    #area_px2 = cv2.contourArea(hull)
-    area_px2 = contour_pixel_area(hull)
-
-    if px_per_cm is not None and isinstance(px_per_cm, (int, float)) and px_per_cm > 0:
-        area_cm2 = area_px2 / (px_per_cm ** 2)
-    else:
-        area_cm2 = np.nan
-
-    return area_cm2, area_px2, hull
 
 
 ###########################################################################################

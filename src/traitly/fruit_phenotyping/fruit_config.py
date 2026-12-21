@@ -16,16 +16,17 @@ import cv2
 import numpy as np
 
 # Internal
-from .processing import get_internal_pericarp_area
+from .segmentation.contours import get_internal_pericarp_contour
 from .morphology.config import FruitConfig
 from .morphology.geometry import calculate_fruit_centroids
 from .morphology.fruit import prepare_fruit_data, calculate_fruit_metrics
 from .morphology.structures import LoculeData, LoculeMetricsResult
 from .morphology.locules import (
     precalculate_locules_data, calculate_locule_statistics, process_locules)
-from .morphology.pericarp import calculate_pericarp_thickness_radial
+from .morphology.pericarp import calculate_pericarp_thickness_radial, calculate_internal_cavity_area
 from .results_image import ResultsImage
-from .visualization.annotations import draw_fruit, draw_axes, draw_rotated_box, draw_locules
+from .visualization.annotations import (
+    draw_fruit, draw_axes, draw_rotated_box, draw_locules, draw_internal_pericarp)
 
 
 from .morphology.symmetry import (
@@ -378,24 +379,20 @@ def _calculate_pericarp_metrics(
     fruit_id: Optional[int] = None
 ) -> Dict[str, float]:
     """
-    Calculate pericarp area and thickness metrics for a single fruit.
+    Calculate internal cavity area and pericarp thickness metrics for a single fruit.
 
-    Computes the total internal fruit area via :func:`get_internal_pericarp_area`,
-    retrieves the internal contour via :func:`get_internal_pericarp_contour`,
-    and estimates radial pericarp thickness via
-    :func:`morphology.locules.calculate_pericarp_thickness_radial`. The internal pericarp
-    contour is drawn onto ``annotated_img`` in-place by
-    :func:`get_internal_pericarp_area`.
+    Obtains the internal contour using :func:`get_internal_pericarp_contour` and reuses it for area
+    calculation, radial thickness estimation, and visualization.
 
     Parameters
     ----------
     filtered_locule_ids : list of int
         Contour indices of locules that passed area filtering, forwarded
-        to :func:`get_internal_pericarp_area` and
+        to :func:`calculate_internal_cavity_area` and
         :func:`get_internal_pericarp_contour`.
     contours : list of np.ndarray
         Full list of all detected contours, forwarded to
-        :func:`get_internal_pericarp_area` and
+        :func:`calculate_internal_cavity_area` and
         :func:`get_internal_pericarp_contour`.
     fruit_contour : np.ndarray
         Processed outer fruit contour forwarded to
@@ -404,14 +401,14 @@ def _calculate_pericarp_metrics(
         ``(cx, cy)`` centroid of the fruit used as the ray origin by
         :func:`morphology.locules.calculate_pericarp_thickness_radial`.
     annotated_img : np.ndarray
-        BGR image modified in-place by :func:`get_internal_pericarp_area`
+        BGR image modified in-place by :func:`draw_internal_pericarp()`
         with the internal pericarp contour overlay.
     img_shape : tuple of int
         ``(height, width)`` of the image, forwarded to
         :func:`morphology.locules.calculate_pericarp_thickness_radial`.
     px_per_cm : float or None
         Pixel-to-centimeter conversion factor forwarded to
-        :func:`get_internal_pericarp_area` and
+        :func:`calculate_internal_cavity_area` and
         :func:`morphology.locules.calculate_pericarp_thickness_radial`. ``None`` means pixel
         units.
     config : FruitConfig
@@ -422,10 +419,10 @@ def _calculate_pericarp_metrics(
         which area value is selected and which thickness keys are retained.
     pericarp_int_color : tuple of int, optional
         BGR color for the internal pericarp contour overlay, forwarded to
-        :func:`get_internal_pericarp_area`. Default is ``(0, 240, 240)``.
+        :func:`draw_internal_pericarp()`. Default is ``(0, 240, 240)``.
     pericarp_int_thickness : int, optional
         Line thickness for the internal pericarp contour overlay, forwarded
-        to :func:`get_internal_pericarp_area`. Default is 2.
+        to :func:`draw_internal_pericarp()`. Default is 2.
 
     Returns
     -------
@@ -436,30 +433,35 @@ def _calculate_pericarp_metrics(
         active unit suffix.
     """
 
-    # Internal pericarp area (returns both cm2 and px)
+    # Validate dilation factor
+    if dilation_factor is not None and dilation_factor <= 0:
+        raise ValueError(
+            f"dilation_factor must be positive, got {dilation_factor}"
+        )
 
-    inner_area_cm2, inner_area_px2, inner_contour = get_internal_pericarp_area(
-        locules=filtered_locule_ids,
-        contours=contours,
-        px_per_cm=px_per_cm,
-        img=annotated_img,
-        draw_inner_pericarp=True,
-        contour_color = pericarp_int_color,
-        contour_thickness = pericarp_int_thickness,
-        img_shape = img_shape,
-        dilation_factor = dilation_factor,
-        fruit_id = fruit_id
-    )
+    # Get internal pericarp contour
+    if not filtered_locule_ids:
+        inner_contour = np.array([])
+    else:
+        inner_contour = get_internal_pericarp_contour(
+            locules=filtered_locule_ids,
+            contours=contours,
+            dilation_factor=dilation_factor,
+            img_shape=img_shape,
+            fruit_id=fruit_id)
+
+    # Draw internal pericarp contour
+    draw_internal_pericarp(img=annotated_img, inner_contour=inner_contour,
+        contour_color=pericarp_int_color, contour_thickness=pericarp_int_thickness)
+
+    # Internal cavity area (returns both cm2 and px2)
+    inner_area_cm2, inner_area_px2 = calculate_internal_cavity_area(inner_contour=inner_contour,
+        px_per_cm=px_per_cm)
 
     # Calculate thickness (returns dict with _cm or _px keys)
-    thickness_stats = calculate_pericarp_thickness_radial(
-        outer_contour=fruit_contour,
-        inner_contour=inner_contour,
-        fruit_centroid=fruit_centroid,
-        img_shape=img_shape,
-        num_rays=config.num_rays,
-        px_per_cm=px_per_cm
-    )
+    thickness_stats = calculate_pericarp_thickness_radial(outer_contour=fruit_contour,
+        inner_contour=inner_contour, fruit_centroid=fruit_centroid, img_shape=img_shape,
+        num_rays=config.num_rays, px_per_cm=px_per_cm)
 
     # Select correct area values based on unit
     # For internal (inner) area

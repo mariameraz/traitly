@@ -8,9 +8,46 @@ from typing import Dict, Tuple, Optional
 import cv2
 import numpy as np
 
-#################################################################################################
-# Calculate pericarp thickness using radial sampling
-#################################################################################################
+from ..segmentation.contours import contour_pixel_area
+
+
+def calculate_internal_cavity_area(
+    inner_contour: np.ndarray,
+    px_per_cm: Optional[float] = None,
+) -> Tuple[float, float]:
+    """
+    Calculate the total area enclosed by the internal cavity contour (internal flesh + locules).
+
+    Parameters
+    ----------
+    inner_contour : np.ndarray
+        Internal contour obtained using the convex hull of the
+        locules or the mask dilation method.
+    px_per_cm : float or None, optional
+        Calibration factor expressed in pixels per centimetre.
+
+    Returns
+    -------
+    tuple of float
+        Internal area in cm2 and px2, respectively.
+
+    Notes
+    -----
+    The enclosed area includes both the internal pericarp and the locules.
+    Area is calculated by counting pixels within the contour rather than using polygon area.
+    """
+    if len(inner_contour) == 0:
+        return np.nan, np.nan
+
+    area_px2 = contour_pixel_area(inner_contour)
+
+    if px_per_cm is not None and isinstance(px_per_cm, (int, float)) and px_per_cm > 0:
+        area_cm2 = area_px2 / (px_per_cm ** 2)
+    else:
+        area_cm2 = np.nan
+
+    return area_cm2, area_px2
+
 
 def calculate_pericarp_thickness_radial(
     outer_contour: np.ndarray,
