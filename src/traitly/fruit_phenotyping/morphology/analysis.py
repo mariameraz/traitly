@@ -127,18 +127,16 @@ def analyze_fruits_morphology(
         fruit_ids=list(fruit_locule_map.keys()),
     )
 
-    # If present, filter label contour
-    items = fruit_locule_map.items()
-    if label_id is not None:
-        items = ((fid, locs) for fid, locs in items if fid != label_id)
-
     # Create empty list to save results
     results = []
 
     # For each fruit and its locules:
-    sequential_id = 1
+    for sequential_id, (fruit_id, locules) in enumerate(fruit_locule_map.items(), start=1):
 
-    for fruit_id, locules in items:
+        # If present, skip the label contour
+        if fruit_id == label_id:
+            continue
+
         try:
             analysis = analyze_single_fruit_morphology(
                 fruit_id=fruit_id,
@@ -185,7 +183,6 @@ def analyze_fruits_morphology(
                     pericarp_int_thickness=pericarp_int_thickness)
 
             results.append(result)
-            sequential_id += 1
 
         except Exception as e:
             print(f"Error processing fruit {fruit_id}: {e}")

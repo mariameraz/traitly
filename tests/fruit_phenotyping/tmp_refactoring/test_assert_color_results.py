@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pandas as pd
+import numpy as np
 import pytest
 from pandas.testing import assert_frame_equal
 
@@ -45,11 +46,29 @@ def generate_color_results(case):
 @pytest.mark.parametrize("case", CASES)
 def test_color_results(case, tmp_path):
     result = generate_color_results(case)
-
     current_path = tmp_path / f"{case}_color_results.csv"
     result.to_csv(current_path, index=False)
 
-    baseline = pd.read_csv(BASE_DIR / f"old_{case}_color_results.csv")
+    prefix = "old" if case == "external" else "reference_v2"
+
+    baseline = pd.read_csv(BASE_DIR / f"{prefix}_{case}_color_results.csv")
+
     current = pd.read_csv(current_path)
 
     assert_frame_equal(baseline, current, check_exact=True)
+
+
+def test_histogram_matches_color_mean():
+    statistics = generate_color_results("internal")
+    histograms = generate_color_results("internal_histogram")
+
+    r_cols = [f"R_{i}" for i in range(256)]
+    counts = histograms[r_cols].to_numpy()
+
+    histograms["R_mean_hist"] = (counts @ np.arange(256) / counts.sum(axis=1))
+    total = statistics[statistics["tissue"] == "total_pericarp"]
+    comparison = total.merge(histograms, on=["image_name", "label", "fruit_id"], validate="one_to_one", how="outer", indicator=True)
+
+    assert comparison["_merge"].eq("both").all()
+
+    np.testing.assert_allclose(comparison["R_mean"], comparison["R_mean_hist"], rtol=0, atol=1e-4)

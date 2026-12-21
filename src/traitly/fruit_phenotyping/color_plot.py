@@ -22,7 +22,7 @@ from matplotlib.colors import LinearSegmentedColormap
 
 # Internal
 from traitly.color.features import normalize_lab_values, normalize_hsv_values
-from traitly.fruit_phenotyping.color_analysis import renumber_fruit_locule_map
+from .segmentation.tissue_mask import build_fruit_tissue_masks
 
 # ============================================================================
 # Create histogram plots for each color channels
@@ -340,10 +340,10 @@ def get_fruit_color_samples(
     color_space: str = 'hsv',
     sample_size: int = 5000,
     renumber: bool = True,
-    dark_threshold: int = 15,
+    dark_threshold: int = 0,
     jitter: bool = False,
     jitter_strength: float = 0.5,
-    erosion_px: int = 3,
+    erosion_px: int = 0,
 ) -> pd.DataFrame:
     """
     Extract raw pixel values from the total pericarp region (or total fruit
@@ -375,7 +375,7 @@ def get_fruit_color_samples(
         If True, fruit IDs are renumbered from 1 to n. Default is True.
     dark_threshold : int, optional
         Grayscale intensity threshold below which pixels are excluded.
-        Default is 15.
+        Default is 0.
     jitter : bool, optional
         If True, adds small Gaussian noise to reduce visual discretization
         in scatter plots. Intended for display purposes only. Default is False.
@@ -383,7 +383,7 @@ def get_fruit_color_samples(
         Scale factor for jitter noise. Default is 0.5.
     erosion_px : int, optional
         Erosion radius in pixels applied to the mask before sampling to
-        exclude border artifacts. Use 0 to disable. Default is 3.
+        exclude border artifacts. Use 0 to disable. Default is 0.
 
     Returns
     -------
@@ -423,48 +423,44 @@ def get_fruit_color_samples(
     else:
         mask_sampled = mask
 
-    if renumber:
-        iter_map, fruit_id_map = renumber_fruit_locule_map(fruit_locule_map)
-    else:
-        iter_map = fruit_locule_map
-        fruit_id_map = {k: k for k in fruit_locule_map.keys()}
-
     if fruit_id is not None:
-        if fruit_id not in iter_map:
+        valid_id = (
+            1 <= fruit_id <= len(fruit_locule_map)
+            if renumber else fruit_id in fruit_locule_map)
+
+        if not valid_id:
             raise ValueError(f"fruit_id: {fruit_id} not found.")
-        iter_map = {fruit_id: iter_map[fruit_id]}
 
     all_records = []
 
-    for fid, locule_indices in iter_map.items():
-        original_fid = fruit_id_map[fid]
-        if original_fid >= len(contours):
+    for sequential_id, (original_fid, locule_indices) in enumerate(
+        fruit_locule_map.items(), start=1):
+
+        fid = sequential_id if renumber else original_fid
+
+        if fruit_id is not None and fid != fruit_id:
             continue
+        if not 0 <= original_fid < len(contours):
+            continue
+
         fruit_contour = contours[original_fid]
+
         if fruit_contour is None or len(fruit_contour) == 0:
             continue
 
-        x, y, w, h = cv2.boundingRect(fruit_contour)
-        roi_img  = img          [y:y+h, x:x+w]
-        roi_mask = mask_sampled [y:y+h, x:x+w]   # eroded mask for sampling
-        roi_gray = gray_full    [y:y+h, x:x+w]
+        tissue_result = build_fruit_tissue_masks(
+            mask=mask_sampled,
+            contours=contours,
+            fruit_id=original_fid,
+            locule_ids=locule_indices,
+            tissues=("total_pericarp",))
 
-        valid = (roi_mask > 0) & (roi_gray > dark_threshold)
+        x, y, w, h = tissue_result.bounding_box
 
-        # Exclude locules
-        if locule_indices:
-            loc_mask = np.zeros((h, w), dtype=np.uint8)
-            for loc_idx in locule_indices:
-                if loc_idx >= len(contours):
-                    continue
-                lc = contours[loc_idx]
-                if lc is None or len(lc) == 0:
-                    continue
-                lc = lc.copy()
-                lc[:, :, 0] -= x
-                lc[:, :, 1] -= y
-                cv2.drawContours(loc_mask, [lc], -1, 255, cv2.FILLED)
-            valid &= (loc_mask == 0)
+        roi_img = img[y:y+h, x:x+w]
+        roi_gray = gray_full[y:y+h, x:x+w]
+
+        valid = ((tissue_result.masks["total_pericarp"] == 255) & (roi_gray > dark_threshold))
 
         if not np.any(valid):
             continue
@@ -541,8 +537,8 @@ def plot_color_scatter(
     color_space: Optional[str] = None,
     sample_size: int = 10000,
     renumber: bool = True,
-    dark_threshold: int = 15,
-    erosion_px: int = 3,
+    dark_threshold: int = 0,
+    erosion_px: int = 0,
     plot_size: Tuple[int, int] = (18, 5),
     alpha: float = 0.6,
     img_name: Optional[str] = None,
@@ -597,7 +593,7 @@ def plot_color_scatter(
         Transparency of scatter points. Default is 0.6.
     erosion_px : int, optional
         Erosion radius in pixels applied to the mask before sampling.
-        Default is 3.
+        Default is 0.
 
     Raises
     ------
@@ -964,7 +960,7 @@ def plot_color_correlation(
 def plot_dark_threshold(
     img: np.ndarray,
     mask: np.ndarray,
-    dark_threshold: int = 15,
+    dark_threshold: int = 0,
     plot_size: Tuple[int, int] = (8, 4),
 ) -> None:
     """
@@ -984,7 +980,7 @@ def plot_dark_threshold(
         Binary mask where fruit pixels are 255 (e.g., ``mask_fruit``
         or ``mask_locules``).
     dark_threshold : int, optional
-        Current threshold value to display. Default is 15.
+        Current threshold value to display. Default is 0.
     plot_size : tuple of int, optional
         Figure size. Default is (8, 4).
     """

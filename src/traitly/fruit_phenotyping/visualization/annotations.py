@@ -230,9 +230,7 @@ def annotate_all_fruits(
     if img_shape is None:
         img_shape = annotated_img.shape[:2]
 
-    sequential_id = 1
-
-    for fruit_id, locule_ids in fruit_locule_map.items():
+    for sequential_id, (fruit_id, locule_ids) in enumerate(fruit_locule_map.items(), start=1):
         if not 0 <= fruit_id < len(contours):
             if verbose:
                 print(f"Fruit ID {fruit_id} not in contours list")
@@ -277,5 +275,3 @@ def annotate_all_fruits(
             inner_contour=inner_contour,
             pericarp_int_color=pericarp_int_color,
             pericarp_int_thickness=pericarp_int_thickness)
-
-        sequential_id += 1

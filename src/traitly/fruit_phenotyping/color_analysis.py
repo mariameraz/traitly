@@ -22,44 +22,10 @@ from matplotlib.patches import Patch
 import pandas as pd
 
 # Internal
-from traitly.fruit_phenotyping.segmentation.contours import get_internal_pericarp_contour
+from .segmentation.tissue_mask import TISSUES, build_fruit_tissue_masks
 from traitly.color.features import (
     normalize_lab_values, normalize_hsv_values,
     circular_mean_and_std_hue, extract_color_features, _get_nan_color_dict)
-
-#########################################
-# Helper function to renumber fruit IDs #
-#########################################
-
-def renumber_fruit_locule_map(fruit_locule_map: Dict[int, List[int]]
-                            ) -> Tuple[Dict[int, List[int]], Dict[int, int]]:
-    """
-    Renumber fruit IDs sequentially from 1 to n.
-
-    Parameters
-    ----------
-    fruit_locule_map : Dict[int, List[int]]
-        Original mapping of fruit IDs to lists of locule contour indices.
-
-    Returns
-    -------
-    Tuple[Dict[int, List[int]], Dict[int, int]]
-        A tuple of:
-        - Renumbered fruit-locule map with sequential IDs starting at 1.
-        - Mapping from new sequential IDs to original fruit IDs.
-    """
-
-    # Get original fruit IDs sorted (optional, for consistency)
-    original_ids = sorted(fruit_locule_map.keys())
-
-    renumbered_map = {}
-    fruit_id_map = {}
-
-    for new_id, original_id in enumerate(original_ids, start=1):
-        renumbered_map[new_id] = fruit_locule_map[original_id]
-        fruit_id_map[new_id] = original_id
-
-    return renumbered_map, fruit_id_map
 
 ########################################################
 # Analyze color for all fruits in the fruit_locule_map #
@@ -129,135 +95,55 @@ def analyze_all_fruits_color(img: np.ndarray,
         invalid = tissues_to_extract - valid_tissues
         raise ValueError(f"Invalid tissue: {invalid}. Valid options: {valid_tissues}")
 
-    # Renumber fruit ids from 1 to n fruits
-    if renumber:
-            iter_map, fruit_id_map = renumber_fruit_locule_map(fruit_locule_map)
-    else:
-            iter_map = fruit_locule_map
-            fruit_id_map = {k: k for k in fruit_locule_map.keys()}
-
     # Precalculate a 'nan' dictionary
     nan_dict = _get_nan_color_dict('mean' if stat == 'mean' else 'median')
 
     results = {}
 
-    # Then, for each fruit and its locules:
-    for fruit_id, locule_indices in iter_map.items():
-        fruit_results = {}
+    # For each fruit and its locules
+    for sequential_id, (original_fruit_id, locule_indices) in enumerate(fruit_locule_map.items(), start=1):
+        fruit_id = sequential_id if renumber else original_fruit_id
 
-        # Use the original fruit_id to extract it from contours
-        original_fruit_id = fruit_id_map[fruit_id]
-
-        # Get fruit contour
-
-        if original_fruit_id >= len(contours):
-            for t in tissues_to_extract:
-                fruit_results[t] = nan_dict.copy()
-
-            results[fruit_id] = fruit_results
+        if not 0 <= original_fruit_id < len(contours):
+            results[fruit_id] = {
+                t: nan_dict.copy() for t in TISSUES
+                if t in tissues_to_extract}
             continue
 
         fruit_contour = contours[original_fruit_id]
 
-        # Create a (rotated) bounding-box around the fruit and cut the original image and the binary mask using its ROI
-        x, y, w, h = cv2.boundingRect(fruit_contour)
+        if fruit_contour is None or len(fruit_contour) == 0:
+            results[fruit_id] = {
+                t: nan_dict.copy() for t in TISSUES
+                if t in tissues_to_extract}
+            continue
 
+        tissue_result = build_fruit_tissue_masks(
+            mask=mask,
+            contours=contours,
+            fruit_id=original_fruit_id,
+            locule_ids=locule_indices,
+            tissues=tissues_to_extract,
+            dilation_factor=dilation_factor)
+
+        x, y, w, h = tissue_result.bounding_box
         roi_raw = img[y:y+h, x:x+w]
-        roi_mask = mask[y:y+h, x:x+w]
 
-        mask_pericarp = ((roi_mask > 0).astype(np.uint8)) * 255
+        fruit_results = {}
 
-        mask_locules = None
-
-        # Check if locules are needed. If 'locules' is not in tissue but 'internal_pericarp' is, the locule mask is still required.
-        need_locules_mask = bool(locule_indices) and (
-            ('locules' in tissues_to_extract) or
-            ('internal_pericarp' in tissues_to_extract)
-        )
-
-        if need_locules_mask:
-            mask_locules = np.zeros((h, w), dtype=np.uint8)
-            for locule_idx in locule_indices:
-                loc_contour = contours[locule_idx].copy()
-                loc_contour[:, :, 0] -= x
-                loc_contour[:, :, 1] -= y
-                cv2.drawContours(mask_locules, [loc_contour], -1, 255, cv2.FILLED)
-            mask_locules[roi_mask > 0] = 0  # drop the 1-px tissue ring
-
-            # Only save the results if 'locules' is required (e.g., tissue = 'all' or tissue = 'locules')
-            if 'locules' in tissues_to_extract:
-                fruit_results['locules'] = (
-                    extract_color_features(roi_raw, mask_locules, stat, color_space, dark_thresh = dark_threshold)
-                    if np.any(mask_locules) else nan_dict.copy()
-                )
-
-        # Use the original mask (locules = 0, fruit(total_pericarp)= 255)
-        if 'total_pericarp' in tissues_to_extract:
-            fruit_results['total_pericarp'] = (
-                extract_color_features(roi_raw, mask_pericarp, stat, color_space, dark_thresh = dark_threshold)
-                if np.any(mask_pericarp) else nan_dict.copy()
-            )
-
-        # Verify that the fruit has valid locules, otherwise, assign NaN results
-        if not locule_indices:
-                for t in ('outer_pericarp', 'internal_pericarp'):
-                    if t in tissues_to_extract:
-                        fruit_results[t] = nan_dict.copy()
-
-                results[fruit_id] = fruit_results
+        for tissue_name, tissue_mask in tissue_result.masks.items():
+            if tissue_name == "locules" and not locule_indices:
                 continue
 
-        need_internal_contour = (
-             ('internal_pericarp' in tissues_to_extract) or
-             ('outer_pericarp' in tissues_to_extract)
-        )
-
-        if not need_internal_contour:
-            results[fruit_id] = fruit_results
-            continue
-
-        internal_flesh_contour = get_internal_pericarp_contour(locule_indices,
-                                                               contours,
-                                                               dilation_factor = dilation_factor,
-                                                               img_shape = img.shape[:2],
-                                                               fruit_id = original_fruit_id)
-
-        if internal_flesh_contour is None or len(internal_flesh_contour) == 0:
-            for t in ('outer_pericarp', 'internal_pericarp'):
-                if t in tissues_to_extract:
-                    fruit_results[t] = nan_dict.copy()
-
-            results[fruit_id] = fruit_results
-            continue
-
-        internal_flesh_contour_roi = internal_flesh_contour.copy()
-        internal_flesh_contour_roi[:, :, 0] -= x
-        internal_flesh_contour_roi[:, :, 1] -= y
-
-        mask_internal_area = np.zeros((h, w), dtype=np.uint8)
-        cv2.drawContours(mask_internal_area, [internal_flesh_contour_roi], -1, 255, cv2.FILLED)
-
-        if 'internal_pericarp' in tissues_to_extract:
-            mask_internal = mask_internal_area.copy()
-            if mask_locules is not None and np.any(mask_locules):
-                mask_internal[mask_locules == 255] = 0
-            fruit_results['internal_pericarp'] = (
-                extract_color_features(roi_raw, mask_internal, stat, color_space, dark_thresh = dark_threshold)
-                if np.any(mask_internal) else nan_dict.copy()
-            )
-
-        if 'outer_pericarp' in tissues_to_extract:
-            mask_outer = mask_pericarp.copy()
-            mask_outer[mask_internal_area == 255] = 0
-            fruit_results['outer_pericarp'] = (
-                extract_color_features(roi_raw, mask_outer, stat, color_space, dark_thresh = dark_threshold)
-                if np.any(mask_outer) else nan_dict.copy()
-            )
+            fruit_results[tissue_name] = (
+                extract_color_features(
+                    roi_raw, tissue_mask, stat, color_space,
+                    dark_thresh=dark_threshold)
+                if np.any(tissue_mask) else nan_dict.copy())
 
         results[fruit_id] = fruit_results
 
     return results
-
 
 #############################################################
 # Create masks for a single fruit and its different tissue #
@@ -276,6 +162,7 @@ def get_single_fruit_masks(img: np.ndarray,
                             overlay_legend: bool = True,
                             only_fruit: bool = False,
                             dilation_factor: Optional[float] = None,
+                            dark_thresh: Optional[int] = 0,
                         ) -> Dict[str, np.ndarray]:
     """
     Generate tissue masks for a single fruit cropped to its bounding box.
@@ -331,116 +218,57 @@ def get_single_fruit_masks(img: np.ndarray,
     if not fruit_locule_map:
         raise ValueError("No fruits found in the fruit_locule_map. Run detect_fruits() first.")
 
+    if fruit_id is not None and not isinstance(fruit_id, int):
+        raise TypeError(f"fruit_id: {fruit_id} must be an integer.")
+
     if renumber:
-        iter_map, fruit_id_map = renumber_fruit_locule_map(fruit_locule_map)
-    else:
-        iter_map = fruit_locule_map
-        fruit_id_map = {k: k for k in fruit_locule_map.keys()}
-
-    # Validate fruit_id
-    if fruit_id is not None:
-        if not isinstance(fruit_id, int):
-            raise TypeError(f"fruit_id: {fruit_id} must be an integer.")
-        if fruit_id < 1 or fruit_id > len(iter_map):
-            raise ValueError(f"fruit_id: {fruit_id} should be between 1 and {len(iter_map)}")
-
-    # If not provided, pick first fruit with locules; else first fruit
-    if fruit_id is None:
-        for fid, locs in iter_map.items():
-            if locs:
-                fruit_id = fid
-                break
         if fruit_id is None:
-            fruit_id = list(iter_map.keys())[0]
+            # Select the first fruit with locules, otherwise the first fruit
+            fruit_id = next(
+                (i for i, locs in enumerate(
+                    fruit_locule_map.values(), start=1) if locs), 1)
 
-    # Work with the original ids
-    original_fruit_id = fruit_id_map[fruit_id]
-    if original_fruit_id >= len(contours):
-        raise ValueError(f"Contour not found for fruit {original_fruit_id}")
+        if not 1 <= fruit_id <= len(fruit_locule_map):
+            raise ValueError(f"fruit_id: {fruit_id} should be between 1 and {len(fruit_locule_map)}")
 
-    fruit_contour = contours[original_fruit_id]
-    if fruit_contour is None or len(fruit_contour) == 0:
-        raise ValueError(f"Contour not found for fruit {original_fruit_id}")
-
-    # Bounding box + margin
-    x, y, w, h = cv2.boundingRect(fruit_contour)
-    m = margin if margin is not None else 0
-
-    x_start = max(0, x - m)
-    y_start = max(0, y - m)
-    x_end = min(img.shape[1], x + w + m)
-    y_end = min(img.shape[0], y + h + m)
-
-    # Crop original image and binary mask using the bounding box coords
-    cropped_img = img[y_start:y_end, x_start:x_end]
-    roi_mask = mask[y_start:y_end, x_start:x_end]
-
-    crop_h, crop_w = cropped_img.shape[:2]
-
-    # Total pericarp (fruit mask without locules)
-    total_pericarp = ((roi_mask > 0).astype(np.uint8)) * 255 # Just ensuring roi_mask is a binary mask
-
-    masks: Dict[str, np.ndarray] = {}
-    masks["total_pericarp"] = total_pericarp # Save the tp_mask
-
-    locule_indices = iter_map.get(fruit_id, [])
-
-    # No locules case
-    if not locule_indices:
-        masks["outer_pericarp"] = total_pericarp.copy()
-        masks["internal_pericarp"] = np.zeros((crop_h, crop_w), dtype=np.uint8)
-        masks["locules"] = np.zeros((crop_h, crop_w), dtype=np.uint8)
+        original_fruit_id = list(fruit_locule_map)[fruit_id - 1]
 
     else:
-        inner_contour = get_internal_pericarp_contour(locule_indices,
-                                                      contours,
-                                                      fruit_id = original_fruit_id,
-                                                      img_shape = img.shape[:2],
-                                                      dilation_factor = dilation_factor
-                                                      )
+        if fruit_id is None:
+            fruit_id = next(
+                (idx for idx, locs in fruit_locule_map.items() if locs),
+                next(iter(fruit_locule_map)))
 
-        if inner_contour is None or len(inner_contour) == 0:
-            masks["outer_pericarp"] = total_pericarp.copy()
-            masks["internal_pericarp"] = np.zeros_like(total_pericarp)
-            masks["locules"] = np.zeros_like(total_pericarp)
+        if fruit_id not in fruit_locule_map:
+            raise ValueError(f"fruit_id: {fruit_id} not found.")
 
-        else:
-            # Adjust internal contour to ROI
-            inner_contour_adj = inner_contour.copy()
-            inner_contour_adj[:, :, 0] -= x_start
-            inner_contour_adj[:, :, 1] -= y_start
+        original_fruit_id = fruit_id
 
-            inner_area = np.zeros((crop_h, crop_w), dtype=np.uint8)
-            cv2.drawContours(inner_area, [inner_contour_adj], -1, 255, cv2.FILLED)
+    locule_indices = fruit_locule_map[original_fruit_id]
 
-            # Locules mask
-            loc_mask = np.zeros((crop_h, crop_w), dtype=np.uint8)
-            for loc_idx in locule_indices:
-                if loc_idx >= len(contours):
-                    continue
-                loc_contour = contours[loc_idx]
-                if loc_contour is None or len(loc_contour) == 0:
-                    continue
-                loc_contour = loc_contour.copy()
-                loc_contour[:, :, 0] -= x_start
-                loc_contour[:, :, 1] -= y_start
-                cv2.drawContours(loc_mask, [loc_contour], -1, 255, cv2.FILLED)
+    tissue_result = build_fruit_tissue_masks(
+        mask=mask,
+        contours=contours,
+        fruit_id=original_fruit_id,
+        locule_ids=locule_indices,
+        dilation_factor=dilation_factor,
+        margin=margin)
 
-            masks["locules"] = loc_mask
+    x, y, w, h = tissue_result.bounding_box
 
-            # Internal pericarp = internal area - locules
-            masks["internal_pericarp"] = cv2.subtract(inner_area, loc_mask)
+    masks = tissue_result.masks
+    cropped_img = img[y:y+h, x:x+w]
 
-            # Outer pericarp = total pericarp - internal area
-            masks["outer_pericarp"] = cv2.subtract(total_pericarp, inner_area)
+    # Apply the same intensity threshold used for color extraction
+    if dark_thresh is not None:
+        gray_img = cv2.cvtColor(cropped_img, cv2.COLOR_BGR2GRAY)
+        excluded = gray_img <= dark_thresh
 
-            # Remove locules from total pericarp
-            masks["total_pericarp"] = cv2.subtract(total_pericarp, loc_mask)
+        for tissue_mask in masks.values():
+            tissue_mask[excluded] = 0
 
     masks["cropped_img"] = cropped_img
-
-    # Save bounding_box and fruit_id info (metadata)
-    masks["bounding_box"] = (x_start, y_start, x_end - x_start, y_end - y_start)
+    masks["bounding_box"] = tissue_result.bounding_box
     masks["fruit_id"] = fruit_id
 
     if plot:
@@ -713,14 +541,8 @@ def annotate_fruits_on_image(
         return annotated
 
     # Handle renumbering
-    if renumber:
-        iter_map, fruit_id_map = renumber_fruit_locule_map(fruit_locule_map)
-    else:
-        iter_map = fruit_locule_map
-        fruit_id_map = {k: k for k in fruit_locule_map.keys()}
-
-    for fruit_id, _ in iter_map.items():
-        original_fruit_id = fruit_id_map[fruit_id]
+    for sequential_id, original_fruit_id in enumerate(fruit_locule_map, start=1):
+        fruit_id = sequential_id if renumber else original_fruit_id
 
         if original_fruit_id >= len(contours):
             continue
@@ -888,49 +710,36 @@ def get_fruit_color_histograms(
     lab_full  = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)  if 'lab' in spaces else None
     hsv_full  = hsv_image  if 'hsv' in spaces else None
 
-    # Renumber fruit IDs
-    if renumber:
-        iter_map, fruit_id_map = renumber_fruit_locule_map(fruit_locule_map)
-    else:
-        iter_map = fruit_locule_map
-        fruit_id_map = {k: k for k in fruit_locule_map.keys()}
-
     rows: List[Dict] = []
 
-    for fruit_id, locule_indices in iter_map.items():
-        original_fruit_id = fruit_id_map[fruit_id]
+    for sequential_id, (original_fruit_id, locule_indices) in enumerate(
+        fruit_locule_map.items(), start=1):
 
-        if original_fruit_id >= len(contours):
+        fruit_id = sequential_id if renumber else original_fruit_id
+
+        if not 0 <= original_fruit_id < len(contours):
             rows.append(_nan_row(fruit_id))
             continue
 
         fruit_contour = contours[original_fruit_id]
+
         if fruit_contour is None or len(fruit_contour) == 0:
             rows.append(_nan_row(fruit_id))
             continue
 
-        # Bounding box crop
-        x, y, w, h = cv2.boundingRect(fruit_contour)
-        roi_img  = img      [y:y+h, x:x+w]
-        roi_mask = mask     [y:y+h, x:x+w]
+        tissue_result = build_fruit_tissue_masks(
+            mask=mask,
+            contours=contours,
+            fruit_id=original_fruit_id,
+            locule_ids=locule_indices,
+            tissues=("total_pericarp",))
+
+        x, y, w, h = tissue_result.bounding_box
+
+        roi_img = img[y:y+h, x:x+w]
         roi_gray = gray_full[y:y+h, x:x+w]
 
-        # Valid pixel mask (total_pericarp, locules excluded)
-        valid = (roi_mask > 0) & (roi_gray > dark_threshold)
-
-        if locule_indices:
-            loc_mask = np.zeros((h, w), dtype=np.uint8)
-            for loc_idx in locule_indices:
-                if loc_idx >= len(contours):
-                    continue
-                lc = contours[loc_idx]
-                if lc is None or len(lc) == 0:
-                    continue
-                lc = lc.copy()
-                lc[:, :, 0] -= x
-                lc[:, :, 1] -= y
-                cv2.drawContours(loc_mask, [lc], -1, 255, cv2.FILLED)
-            valid &= (loc_mask == 0)
+        valid = ((tissue_result.masks["total_pericarp"] == 255) & (roi_gray > dark_threshold))
 
         if not np.any(valid):
             rows.append(_nan_row(fruit_id))
