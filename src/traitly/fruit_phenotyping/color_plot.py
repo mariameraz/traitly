@@ -1,4 +1,5 @@
 # traitly/fruit_phenotyping/color.py
+
 """
 Color visualization and analysis tools for fruit phenotyping pipelines.
 
@@ -7,14 +8,10 @@ plots, and correlation matrices across multiple color spaces (RGB, Lab, HSV).
 Designed to work with outputs from the color_analysis module.
 """
 
-# ============================================================================
-# STANDARD LIBRARY
-# ============================================================================
+# Standard
 from typing import List, Dict, Tuple, Optional
 
-# ============================================================================
-# THIRD-PARTY LIBRARIES
-# ============================================================================
+# Third party
 import cv2
 import numpy as np
 import matplotlib.pyplot as plt
@@ -23,12 +20,9 @@ from scipy.cluster.hierarchy import linkage, leaves_list
 from scipy.spatial.distance import squareform
 from matplotlib.colors import LinearSegmentedColormap
 
-# ============================================================================
-# INTERNAL IMPORTS
-# ============================================================================
-from traitly.fruit_phenotyping.color_analysis import (renumber_fruit_locule_map,
-                                                      normalize_lab_values, 
-                                                      normalize_hsv_values)
+# Internal
+from traitly.color.features import normalize_lab_values, normalize_hsv_values
+from traitly.fruit_phenotyping.color_analysis import renumber_fruit_locule_map
 
 # ============================================================================
 # Create histogram plots for each color channels
@@ -101,10 +95,10 @@ def plot_color_histogram(
     if legend_position not in _LOC_MAP:
         raise ValueError(f"legend_position: {legend_position} must be one of {list(_LOC_MAP)}. Got '{legend_position}'.")
     mpl_loc = _LOC_MAP[legend_position]
-    
+
     if mpl_loc == 'none':
         mpl_loc = None
-    
+
     valid_spaces = {'rgb', 'lab', 'hsv', 'gray'}
     _sentinel    = {'rgb': 'R_0', 'lab': 'L_0', 'hsv': 'H_0', 'gray': 'Gray_0'}
 
@@ -352,7 +346,7 @@ def get_fruit_color_samples(
     erosion_px: int = 3,
 ) -> pd.DataFrame:
     """
-    Extract raw pixel values from the total pericarp region (or total fruit 
+    Extract raw pixel values from the total pericarp region (or total fruit
     region if external analysis) for scatter plotting.
 
     Optionally applies mask erosion to reduce border artifacts, and
@@ -669,7 +663,7 @@ def plot_color_scatter(
         return f'mean={np.mean(vals):.1f}  std={np.std(vals):.1f}'
 
     # Ensure 3 cols for 3 channel spaces
-    n_cols = 3   
+    n_cols = 3
     n_rows = len(spaces_to_plot)
 
     # Font sizes (scale automatically if not provided)
@@ -678,7 +672,7 @@ def plot_color_scatter(
     _label_fs = xlabel_font_size if xlabel_font_size is not None else int(np.clip(6 + width * 0.4,  8, 18))
     _ylbl_fs  = ylabel_font_size if ylabel_font_size is not None else _label_fs
     _tick_fs  = axes_font_size   if axes_font_size   is not None else int(np.clip(5 + width * 0.3,  7, 14))
-    
+
     n_fruits = df_px['fruit_id'].nunique()
     cs_label = color_space.upper() if color_space else 'ALL'
 
@@ -892,7 +886,7 @@ def plot_color_correlation(
 
     means_df    = pd.DataFrame(means_data)
     corr_matrix = means_df.corr(method=method)
-   
+
     # Optional clustering
     if cluster:
         dist_matrix = 1 - corr_matrix.abs().values
@@ -909,7 +903,7 @@ def plot_color_correlation(
     _title_fs  = title_font_size if title_font_size is not None else int(np.clip(8 + width * 0.6, 10, 24))
     _tick_fs   = axes_font_size  if axes_font_size  is not None else int(np.clip(5 + width * 0.3,  7, 14))
     _annot_fs  = annot_font_size if annot_font_size is not None else int(np.clip(4 + width * 0.4,  7, 16))
-   
+
     # Triangle mask
     channels    = list(corr_matrix.columns)
     n_ch        = len(channels)
@@ -1128,7 +1122,7 @@ def plot_tissue_colors(
         ax.set_yticks([])
 
         tissue_label = tissue_display.get(row['tissue'], row['tissue'])
-        ax.set_title(f"{tissue_label}\nRGB({r},{g},{b})", 
+        ax.set_title(f"{tissue_label}\nRGB({r},{g},{b})",
              fontsize=label_font_size, pad=6)
 
     fig.suptitle(title, fontsize=title_font_size, fontweight='bold', y=1.02)
