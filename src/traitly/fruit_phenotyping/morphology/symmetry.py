@@ -10,17 +10,14 @@ Precomputation utilities (:func:`get_unique_locule_counts` and
 :func:`precompute_ideal_angles`) are intended to be called once per
 image before the per-fruit loop to avoid redundant computation.
 """
-
-# ============================================================================
-# STANDARD LIBRARIES
-# ============================================================================
+#Standard
 from typing import Optional
 
-# ============================================================================
-# THIRD-PARTY LIBRARIES
-# ============================================================================
+# Third party
 import numpy as np
 
+# Internal
+from .structures import LoculeData
 
 #################################################################################################
 # Precomputation utilities
@@ -70,7 +67,7 @@ def precompute_ideal_angles(unique_locule_counts: np.ndarray):
 #################################################################################################
 
 def angular_symmetry(
-    locules_data: list,
+    locules_data: list[LoculeData],
     precomputed_ideals: Optional[dict] = None,
 ) -> float:
     """
@@ -80,7 +77,7 @@ def angular_symmetry(
     ----------
     locules_data : list of dict
         Per-locule data dicts as returned by
-        :func:`~traitly.fruit_phenotyping.processing.precalculate_locules_data`.
+        :traitly.fruit_phenotyping.morphology.locules.precalculate_locules_data`.
         Each dict must contain ``'polar_coord'``, where
         ``polar_coord[0]`` is the locule angle in radians relative to
         the fruit centroid.
@@ -104,7 +101,7 @@ def angular_symmetry(
         return np.nan
 
     # Get all the locule angles and sort them
-    angles = np.sort(np.array([d['polar_coord'][0] for d in locules_data]) % (2*np.pi))
+    angles = np.sort(np.array([d.polar_coord[0] for d in locules_data]) % (2*np.pi))
     n = len(angles)
     step = 2*np.pi / n # get the ideal angle distance between n locules in radians [0, 2pi)
 
@@ -125,7 +122,7 @@ def angular_symmetry(
 # Radial locules symmetry
 #################################################################################################
 
-def radial_symmetry(locules_data: list) -> float:
+def radial_symmetry(locules_data: list[LoculeData]) -> float:
     """
     Calculate radial symmetry of locule arrangement using the CV of distances.
 
@@ -138,7 +135,7 @@ def radial_symmetry(locules_data: list) -> float:
     ----------
     locules_data : list of dict
         Per-locule data dicts as returned by
-        :func:`~traitly.fruit_phenotyping.processing.precalculate_locules_data`.
+        :traitly.fruit_phenotyping.morphology.locules.precalculate_locules_data`.
         Each dict must contain ``'polar_coord'``, where
         ``polar_coord[1]`` is the radial distance in pixels from the
         fruit centroid.
@@ -154,7 +151,7 @@ def radial_symmetry(locules_data: list) -> float:
         return np.nan
 
     # Extract precalculated radii for each locule's data
-    radii = [data['polar_coord'][1] for data in locules_data]
+    radii = [data.polar_coord[1] for data in locules_data]
 
     # Calculate the coefficient of variation (CV = standard deviation / mean)
     radii_cv = (np.std(radii) / np.mean(radii) * 100) if np.mean(radii) > 0 else np.nan

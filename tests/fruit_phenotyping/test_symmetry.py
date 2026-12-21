@@ -10,10 +10,22 @@ import pytest
 # INTERNAL
 # ============================================================================
 from traitly.fruit_phenotyping.morphology.symmetry import angular_symmetry, precompute_ideal_angles
+from traitly.fruit_phenotyping.morphology.structures import LoculeData
 
 def make_fruit(angles_deg, radius=1.0):
-    """ List of artificial fruits with polar_coord = (angle_rad, radius)."""
-    return [{'polar_coord': (np.radians(a), radius)} for a in angles_deg]
+    """List of artificial locules with polar_coord = (angle_rad, radius)."""
+    return [
+        LoculeData(contour_id=i,
+            centroid=(
+                radius * np.cos(np.radians(a)),
+                radius * np.sin(np.radians(a))),
+            area=0.0,
+            perimeter=0.0,
+            contour=np.empty((0, 1, 2), dtype=np.int32),
+            polar_coord=(np.radians(a), radius),
+            circularity=np.nan)
+        for i, a in enumerate(angles_deg)
+    ]
 
 def ideal_deg(n, rotation=0.0):
     return [(i * 360 / n + rotation) for i in range(n)]

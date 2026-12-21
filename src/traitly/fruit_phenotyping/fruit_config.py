@@ -1,4 +1,5 @@
 # traitly/fruit_phenotyping/analysis.py
+
 """
 Core morphological analysis functions for fruit phenotyping pipelines.
 
@@ -7,28 +8,23 @@ features, process locules, compute pericarp metrics, and annotate
 result images. Designed to be called from higher-level analyzer classes.
 """
 
-# ============================================================================
-# STANDARD LIBRARY
-# ============================================================================
+# Standard
 from typing import List, Dict, Tuple, Optional, Any
 
-# ===========================================================================
-# THIRD-PARTY LIBRARIES
-# ===========================================================================
+# Third party
 import cv2
 import numpy as np
 
-# ============================================================================
-# INTERNAL IMPORTS
-# ===========================================================================
+# Internal
 from .processing import (
     get_internal_pericarp_area,
-    precalculate_locules_data,
     calculate_pericarp_thickness_radial
 )
 from .morphology.config import FruitConfig
 from .morphology.geometry import calculate_fruit_centroids
 from .morphology.fruit import prepare_fruit_data, calculate_fruit_metrics
+from .morphology.structures import LoculeData
+from .morphology.locules import precalculate_locules_data
 from .results_image import ResultsImage
 from .visualization.annotations import draw_fruit, draw_axes, draw_rotated_box
 
@@ -449,16 +445,20 @@ def _process_locules(
 
     # Filter by area
     if config.max_locule_area is None:
-        filtered_data = [d for d in locules_data if d['area'] >= config.min_locule_area]
+        filtered_data = [
+            d for d in locules_data
+            if d.area >= config.min_locule_area]
     else:
-        filtered_data = [d for d in locules_data
-                        if config.min_locule_area <= d['area'] <= config.max_locule_area]
+        filtered_data = [
+            d for d in locules_data
+            if config.min_locule_area <= d.area <= config.max_locule_area]
 
-    filtered_ids = [d['contour_id'] for d in filtered_data]
+    filtered_ids = [d.contour_id for d in filtered_data]
 
     # Draw the original contours
-    for locule_id in filtered_ids:
-        contour = contours[locule_id]
+    for loc_data in filtered_data:
+        contour = loc_data.contour
+
         if len(contour) > 0:
             cv2.drawContours(
                 annotated_img,
@@ -472,11 +472,14 @@ def _process_locules(
 
     # Draw centroids
     for loc_data in filtered_data:
-        cx, cy = loc_data['centroid']
-        cv2.circle(annotated_img, (int(cx), int(cy)),
-           radius=config.centroid_locule_thickness,
-           color=config.centroid_locule_color,
-           thickness=-1)
+        cx, cy = loc_data.centroid
+
+        cv2.circle(
+            annotated_img,
+            (int(cx), int(cy)),
+            radius=config.centroid_locule_thickness,
+            color=config.centroid_locule_color,
+            thickness=-1)
 
     # Calculate statistics in correct unit
     stats = _calculate_locule_statistics(filtered_data, px_per_cm, unit)
@@ -489,7 +492,7 @@ def _process_locules(
     }
 
 def _calculate_locule_statistics(
-    locules_data: List[Dict[str, Any]],
+    locules_data: List[LoculeData],
     px_per_cm: Optional[float],
     unit: str,
 ) -> Dict[str, float]:
@@ -538,15 +541,15 @@ def _calculate_locule_statistics(
             'locules_cv_circularity': np.nan
         }
 
-    # Reuse areas array for circularity calculation
-    areas = np.array([d['area'] for d in locules_data]) # Get ALL the areas for a single fruit
+    # Extract precalculated locule areas
+    areas = np.array([d.area for d in locules_data]) # Get ALL the areas for a single fruit
 
     # Convert to cm2 if unit is cm
     if unit == 'cm' and px_per_cm is not None and px_per_cm > 0:
         inv = 1.0 / (px_per_cm * px_per_cm)
         areas = areas * inv
 
-    circularities = np.array([d['circularity'] for d in locules_data])
+    circularities = np.array([d.circularity for d in locules_data])
 
     # Calculate area statistics
     mean_area = float(areas.mean())
@@ -687,7 +690,7 @@ def _calculate_pericarp_metrics(
     }
 
 def _calculate_symmetry_metrics(
-    locules_data: List[Dict[str, Any]],
+    locules_data: List[LoculeData],
     config: FruitConfig,
     precomputed_ideals: Optional[Dict[int, np.ndarray]] = None,
 ) -> Dict[str, float]:

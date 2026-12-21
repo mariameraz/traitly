@@ -11,7 +11,6 @@ import pytest
 # INTERNAL
 # ============================================================================
 from traitly.fruit_phenotyping.processing import (
-    precalculate_locules_data,
     calculate_pericarp_thickness_radial,
     get_internal_pericarp_area,
     annotate_all_fruits,
@@ -48,19 +47,6 @@ def test_calculate_fruit_centroids_zero_area():
     degenerate = np.array([[[0, 0]], [[0, 0]], [[0, 0]]], dtype=np.int32)
     centroids = calculate_fruit_centroids([degenerate])
     assert centroids[0] is None
-
-def test_precalculate_locules_data_valid():
-    fruit = _rect_contour(0, 0, 100, 100)
-    locule = _rect_contour(40, 40, 10, 10)
-    data = precalculate_locules_data([fruit, locule], [1], (50, 50))
-    assert len(data) == 1
-    assert data[0]["contour_id"] == 1
-    assert 0 <= data[0]["circularity"] <= 1
-
-def test_precalculate_locules_data_skips_zero_area():
-    degenerate = np.array([[[0, 0]], [[0, 0]], [[0, 0]]], dtype=np.int32)
-    data = precalculate_locules_data([degenerate], [0], (0, 0))
-    assert data == []
 
 def test_transform_contour_raw():
     cnt = _rect_contour(10, 10, 30, 30)

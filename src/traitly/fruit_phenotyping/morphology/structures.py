@@ -42,3 +42,14 @@ class FruitMetricsResult:
     metrics: Dict[str, float]
     axes: AxisResult
     bounding_box: BoundingBoxResult
+
+@dataclass
+class LoculeData:
+    """Geometric properties of an individual locule."""
+    contour_id: int
+    centroid: Tuple[float, float]
+    area: float
+    perimeter: float
+    contour: np.ndarray
+    polar_coord: Tuple[float, float]
+    circularity: float
