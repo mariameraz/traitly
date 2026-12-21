@@ -13,9 +13,6 @@ class FruitConfig:
     # Locule settings
     min_locule_area: int = 300
     max_locule_area: Optional[int] = None
-    merge_locules: bool = False
-    min_locule_distance: int = 1
-    max_locule_distance: int = 10
 
     # Pericarp settings
     num_rays: int = 180

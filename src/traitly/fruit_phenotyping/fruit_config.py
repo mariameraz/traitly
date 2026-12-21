@@ -29,7 +29,6 @@ from .processing import (
 from .morphology.config import FruitConfig
 from .morphology.geometry import calculate_fruit_centroids
 from .morphology.fruit import prepare_fruit_data, calculate_fruit_metrics
-from .segmentation.mask import merge_locules_func
 from .results_image import ResultsImage
 from .visualization.annotations import draw_fruit, draw_axes, draw_rotated_box
 
@@ -398,12 +397,11 @@ def _process_locules(
     locule_mask: Optional[np.ndarray] = None,
 ) -> Dict[str, Any]:
     """
-    Filter, optionally merge, and characterize locules for a single fruit.
+    Filter and characterize locules for a single fruit.
 
     Computes per-locule data via :func:`precalculate_locules_data`, applies
     area filtering using :attr:`~FruitConfig.min_locule_area` and
-    :attr:`~FruitConfig.max_locule_area`, and optionally merges nearby
-    locules via :func:`merge_locules_func`. Draws locule contours and
+    :attr:`~FruitConfig.max_locule_area`. Draws locule contours and
     centroid markers onto ``annotated_img`` in-place. Area and circularity
     statistics are delegated to :func:`_calculate_locule_statistics`.
 
@@ -426,7 +424,7 @@ def _process_locules(
         Pixel-to-centimeter conversion factor forwarded to
         :func:`_calculate_locule_statistics`. ``None`` means pixel units.
     config : FruitConfig
-        Configuration with area thresholds, merge settings, and
+        Configuration with area thresholds, and
         visualization parameters.
     unit : str
         Active measurement unit, either ``'cm'`` or ``'px'``, forwarded
@@ -441,8 +439,7 @@ def _process_locules(
           :func:`precalculate_locules_data`.
         - ``'filtered_ids'`` – list of contour indices that passed area
           filtering.
-        - ``'count'`` – final locule count (after optional merging via
-          :func:`merge_locules_func`).
+        - ``'count'`` – final locule count.
         - Area and circularity statistics from
           :func:`_calculate_locule_statistics`, suffixed by the active unit.
     """
@@ -459,33 +456,19 @@ def _process_locules(
 
     filtered_ids = [d['contour_id'] for d in filtered_data]
 
-    # Merge or draw contours
-    if config.merge_locules:
-        merged_contours = merge_locules_func(
-            locules_indices=filtered_ids,
-            contours=contours,
-            max_distance=config.max_locule_distance,
-            min_distance=config.min_locule_distance
-        ) or []
+    # Draw the original contours
+    for locule_id in filtered_ids:
+        contour = contours[locule_id]
+        if len(contour) > 0:
+            cv2.drawContours(
+                annotated_img,
+                [contour],
+                -1,
+                config.locule_color,
+                config.locule_thickness)
 
-        # Draw only merge contours
-        for contour in merged_contours:
-            if len(contour) > 0:
-                cv2.drawContours(annotated_img, [contour], -1, config.locule_color,
-                                 config.locule_thickness)
-
-        # Update the new locule number
-        locule_count = len(merged_contours)
-    else:
-        # Draw the original contours
-        for locule_id in filtered_ids:
-            contour = contours[locule_id]
-            if len(contour) > 0:
-                cv2.drawContours(annotated_img, [contour], -1, config.locule_color,
-                                 config.locule_thickness)
-
-        # Use the original locule number
-        locule_count = len(filtered_data)
+    # Use the original locule number
+    locule_count = len(filtered_data)
 
     # Draw centroids
     for loc_data in filtered_data:
