@@ -25,8 +25,9 @@ from .morphology.locules import (
 from .morphology.pericarp import calculate_pericarp_metrics
 from .results_image import ResultsImage
 from .visualization.annotations import (
-    draw_fruit, draw_axes, draw_rotated_box, draw_locules, draw_internal_pericarp)
-
+    draw_fruit, draw_axes, draw_rotated_box,
+    draw_locules, draw_internal_pericarp,
+    draw_fruit_label)
 
 from .morphology.symmetry import (
     angular_symmetry,
@@ -350,9 +351,9 @@ def _analyze_single_fruit_morphology(
     derived_metrics = _calculate_derived_metrics(fruit_metrics, pericarp_metrics,
         locule_result.metrics, unit)
 
-    # 7. Annotate image
-    _annotate_fruit(fruit_data.contour, sequential_id, locule_result.count,
-        annotated_img, img_shape, config)
+    # 7. Draw fruit label
+    draw_fruit_label(img=annotated_img, fruit_contour=fruit_data.contour, sequential_id=sequential_id,
+        config=config, n_locules=locule_result.count)
 
     return _format_results(
         img_name=img_name,

@@ -112,3 +112,67 @@ def test_transformed_traits_differ(
 
     assert not result_a[TRANSFORMED_TRAITS].equals(
         result_b[TRANSFORMED_TRAITS]), f"Identical transformed traits for {mode_a} and {mode_b}"
+
+
+@pytest.fixture(scope="module")
+def dilation_results(tmp_path_factory):
+    """Generate morphology results using the mask dilation method."""
+
+    output_dir = tmp_path_factory.mktemp("dilation_results")
+
+    cran = FruitInternalAnalyzer(DATA_DIR / "internal" / "img_test_1.jpg")
+    cran.load_image(plot=False)
+    cran.find_label(detect_text=True, verbose=False)
+    cran.calibration(verbose=False)
+    cran.generate_fruit_mask(plot=False)
+    cran.detect_fruits(verbose=False)
+
+    cran.analyze_morphology(display_table=False, plot=False, contour_mode="raw", dilation_factor=0.4)
+
+    cran.results.save_csv(output_path=output_dir, base_name="dilation", verbose=False)
+
+    return pd.read_csv(output_dir / "dilation_morphology_results.csv")
+
+def test_internal_dilation_results(dilation_results):
+    baseline = pd.read_csv(BASE_DIR / "old_dilation_morphology_results.csv")
+
+    assert_frame_equal(baseline, dilation_results, check_exact=True)
+
+def test_dilation_preserves_external_traits(contour_results, dilation_results):
+    baseline = contour_results["raw"].set_index("fruit_id")
+    current = dilation_results.set_index("fruit_id")
+
+    # External traits should remain unchanged when only
+    # the internal contour generation method is modified.
+    external_traits = INVARIANT_TRAITS + TRANSFORMED_TRAITS
+
+    assert_frame_equal(baseline[external_traits], current[external_traits], check_exact=True)
+
+
+def test_dilation_preserves_locule_area(
+    contour_results,
+    dilation_results):
+    baseline = contour_results["raw"].set_index("fruit_id")
+    current = dilation_results.set_index("fruit_id")
+
+    locule_traits = [
+        "locules_total_area_cm2",
+        "locules_mean_area_cm2",
+        "locules_std_area_cm2",
+        "locules_cv_area",
+        "locules_mean_circularity",
+        "locules_std_circularity",
+        "locules_cv_circularity"]
+
+    assert_frame_equal(baseline[locule_traits], current[locule_traits], check_exact=True)
+
+def test_dilation_changes_internal_cavity_area(
+    contour_results,
+    dilation_results):
+    baseline = contour_results["raw"].set_index("fruit_id")
+    current = dilation_results.set_index("fruit_id")
+
+    # Both methods should produce different internal cavity
+    # areas for at least one fruit in this reference image.
+    assert not baseline["internal_cavity_area_cm2"].equals(
+        current["internal_cavity_area_cm2"])

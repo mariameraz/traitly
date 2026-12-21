@@ -24,6 +24,7 @@ class FruitConfig:
     font_thickness: int = 2
     text_color: Tuple[int, int, int] = (0, 0, 0)
     label_background_color: Tuple[int, int, int] = (255, 255, 255)
+    label_opacity: float = 0.5
     padding: int = 15
     line_spacing: int = 15
     centroid_fruit_thickness: int = 3
