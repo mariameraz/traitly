@@ -1,7 +1,7 @@
 import pytest
 import numpy as np
 
-from traitly.fruit_phenotyping.fruit_config import FruitConfig
+from traitly.fruit_phenotyping.morphology.analysis import FruitConfig
 from traitly.fruit_phenotyping.morphology.fruit import calculate_fruit_metrics
 from traitly.fruit_phenotyping.morphology.structures import (
     FruitMetricsResult,

@@ -18,7 +18,7 @@ matplotlib.use("Agg")
 # ============================================================================
 # INTERNAL
 # ============================================================================
-from traitly.fruit_phenotyping.fruit_config import analyze_fruits_morphology
+from traitly.fruit_phenotyping.morphology.analysis import analyze_fruits_morphology
 
 # ============================================================================
 # Helpers

@@ -45,6 +45,7 @@ class _BaseFruitAnalyzer:
         self.workspace = AnalysisWorkspace()
         self._parameters = FruitAnalyzerParameters()
         self._is_metadata_saved = True
+        self._annotate = True
 
     ##########################################################################################
     ## Load and display an image

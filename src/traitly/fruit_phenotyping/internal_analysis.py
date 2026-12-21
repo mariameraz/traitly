@@ -67,7 +67,7 @@ from traitly.fruit_phenotyping.color_analysis import (
     get_fruit_color_histograms,
     get_single_fruit_masks,
 )
-from traitly.fruit_phenotyping.fruit_config import analyze_fruits_morphology
+from traitly.fruit_phenotyping.morphology.analysis import analyze_fruits_morphology
 from traitly.color_correction.color_analysis import _detect_color_checker
 
 from traitly.fruit_phenotyping.morphology.config import FruitConfig
@@ -178,8 +178,6 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         # detect_color_checker
         self._color_charts = None
 
-        # analyze_morphology / analyze_color
-        self._is_morphology_results = None
 
     def find_label(self,
         detect_text=False,
@@ -800,7 +798,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         Extract morphological metrics from detected fruits.
 
         Delegates to
-        :func:`~traitly.fruit_phenotyping.fruit_config.analyze_fruits_morphology`
+        :func:`~traitly.fruit_phenotyping.morphology.analysis.analyze_fruits_morphology`
         and stores results in :attr:`results`. Column order is normalized
         by a predefined group ordering. Preserves any existing color results
         in :attr:`results` across calls.
@@ -825,7 +823,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             ``(255, 255, 255)``.
         contour_mode : str, optional
             Contour representation mode forwarded to
-            :func:`~traitly.fruit_phenotyping.fruit_config.analyze_fruits_morphology`.
+            :func:`~traitly.fruit_phenotyping.morphology.analysis.analyze_fruits_morphology`.
             One of ``'raw'``, ``'hull'``, ``'approx'``, ``'ellipse'``,
             ``'circle'``. Default is ``'raw'``.
         epsilon : float, optional
@@ -900,8 +898,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         if self.label_text is None:
             self.label_text = "No detected"
 
-        if self._img_copy is None:
-            self._img_copy = self.workspace.img.copy()
+        annotation_source = self._img_copy if self._img_copy is not None else self.workspace.img
 
         saved_color_results = getattr(self.results, "color_results", None)
         saved_color_image = getattr(self.results, "color_image", None)
@@ -909,12 +906,10 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         if dilation_factor is not None:
             self.workspace.dilation_factor = dilation_factor
 
-        # For color results
-        self._is_morphology_results = True
-
         self.results = analyze_fruits_morphology(
             # Image
-            img=self._img_copy,
+            img=annotation_source,
+            annotate=self._annotate,
             path=self.input_path,
             mask=self.workspace.mask_fruit,
             locule_mask=self.workspace.active_mask,
@@ -1193,9 +1188,6 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         if dilation_factor is not None:
             self.workspace.dilation_factor = dilation_factor
 
-        if self._img_copy is None:
-            self._img_copy = self.workspace.img.copy()
-
         metadata = self._is_metadata_saved
         if metadata:
             self._parameters.analyze_color_params = {
@@ -1219,13 +1211,10 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
                 "dark_thresh": dark_thresh,
             }
 
-        # Initialize ResultsImage if
-        if self._is_morphology_results is None:
+        # Initialize results when no previous analysis is available
+        if self.results is None:
             self.results = ResultsImage(
-                res_img=self._img_copy, morphology_results=[], path=self.input_path
-            )
-
-        self.results.color_image = self._img_copy.copy()
+                res_img=None, path=self.input_path)
 
         # use locule mask if available, otherwise use fruit mask
         if self.workspace.mask_locules is not None:
@@ -1277,35 +1266,39 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             self.results.color_results = df
 
         # Annotate independent image for color results
-        self.results.color_image = self._img_copy.copy()
+        self.results.color_image = None
 
-        config = FruitConfig(
-            font_scale=font_size,
-            font_thickness=font_thickness,
-            pericarp_ext_color=pericarp_ext_color,
-            pericarp_ext_thickness=pericarp_ext_thickness,
-            locule_thickness=locule_thickness,
-            locule_color=locule_color,
-            label_position=label_position,
-            padding=10,
-            text_color=font_color,
-            label_background_color=label_color,
-            label_opacity=label_opacity)
+        if self._annotate:
+            annotation_source = self._img_copy if self._img_copy is not None else self.workspace.img
+            self.results.color_image = annotation_source.copy()
 
-        annotate_all_fruits(
-            annotated_img=self.results.color_image,
-            contours=self.workspace.contours,
-            fruit_locule_map=self.workspace.fruit_locule_map,
-            config=config,
-            pericarp_int_color=pericarp_int_color,
-            pericarp_int_thickness=pericarp_int_thickness,
-            dilation_factor=self.workspace.dilation_factor)
+            config = FruitConfig(
+                font_scale=font_size,
+                font_thickness=font_thickness,
+                pericarp_ext_color=pericarp_ext_color,
+                pericarp_ext_thickness=pericarp_ext_thickness,
+                locule_thickness=locule_thickness,
+                locule_color=locule_color,
+                label_position=label_position,
+                padding=10,
+                text_color=font_color,
+                label_background_color=label_color,
+                label_opacity=label_opacity)
 
-        if plot:
-            plt.figure(figsize=plot_size)
-            plt.imshow(cv2.cvtColor(self.results.color_image, cv2.COLOR_BGR2RGB))
-            plt.axis("off")
-            plt.show()
+            annotate_all_fruits(
+                annotated_img=self.results.color_image,
+                contours=self.workspace.contours,
+                fruit_locule_map=self.workspace.fruit_locule_map,
+                config=config,
+                pericarp_int_color=pericarp_int_color,
+                pericarp_int_thickness=pericarp_int_thickness,
+                dilation_factor=self.workspace.dilation_factor)
+
+            if plot:
+                plt.figure(figsize=plot_size)
+                plt.imshow(cv2.cvtColor(self.results.color_image, cv2.COLOR_BGR2RGB))
+                plt.axis("off")
+                plt.show()
 
         if display_table:
             return self.results.color_results
@@ -1835,48 +1828,5 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             },
             verbose=verbose,
         )
-
-        return None
-
-    def plot_image(
-        self,
-        annotated: bool = False,
-        plot_size: Tuple[int, int] = (10, 10),
-    ) -> None:
-        """
-        Display the original or annotated image.
-
-        Parameters
-        ----------
-        annotated : bool, optional
-            If True, display the annotated result image from :attr:`results`.
-            Falls back to the original image with a warning if no results are
-            available. Default is False.
-        plot_size : tuple of int, optional
-            Figure size ``(width, height)`` for the plot. Default is (10, 10).
-
-        Raises
-        ------
-        ValueError
-            If no image has been loaded.
-        """
-        if self.workspace.img is None:
-            raise ValueError("No image loaded. Run load_img() first.")
-
-        if annotated:
-            if self.results is None:
-                print(
-                    "Warning: No annotated image, showing original image instead. Run analyze_color() or analyze_morphology() first."
-                )
-                img = self.workspace.img[..., ::-1]
-            else:
-                img = self.results.morphology_image
-        else:
-            img = self.workspace.img[..., ::-1]
-
-        plt.figure(figsize=plot_size)
-        plt.imshow(img)
-        plt.axis("off")
-        plt.show
 
         return None

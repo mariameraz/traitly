@@ -77,3 +77,13 @@ class PericarpMetricsResult:
     """Morphological metrics and internal contour of a fruit."""
     metrics: Dict[str, float]
     inner_contour: Optional[np.ndarray] = None
+
+@dataclass
+class FruitMorphologyResult:
+    """Complete morphological results and geometry of a single fruit."""
+
+    fruit: FruitData
+    fruit_metrics: FruitMetricsResult
+    locule_metrics: LoculeMetricsResult
+    pericarp_metrics: PericarpMetricsResult
+    derived_metrics: Dict[str, float]

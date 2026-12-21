@@ -470,7 +470,7 @@ class FruitExternalAnalyzer(FruitInternalAnalyzer):
             columns=cols_to_drop, errors="ignore"
         )
 
-        if plot:
+        if plot and self.results.morphology_image is not None:
             plt.figure(figsize=plot_size)
             plt.imshow(cv2.cvtColor(self.results.morphology_image, cv2.COLOR_BGR2RGB))
             plt.axis("off")

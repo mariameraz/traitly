@@ -65,44 +65,31 @@ class ResultsImage:
         path: Optional[str] = None,
         processing_metadata: Optional[Dict[str, Any]] = None,
     ):
-        if res_img is None:
-            raise ValueError("res_img cannot be None when creating a ResultsImage instance.")
-
         self.morphology_image = res_img
-        self.color_image = res_img.copy()
-        self.morphology_results = morphology_results if morphology_results else []
+        self.color_image = None
+        self.morphology_results = morphology_results if morphology_results is not None else []
+        self.color_results = color_results if color_results is not None else []
         self.path = path
-        self.color_results = color_results if color_results else []
-        self._img_to_save = None
 
     def _resolve_img_to_save(
         self,
-        image_type: str = 'auto'
-    ):
-        # First, check there is an image to save
-        if self.morphology_image is None and self.color_image is None:
-            raise RuntimeError("No image available to save.")
-
+        image_type: str = 'auto',
+    ) -> np.ndarray:
+        """Return the requested annotated image, prioritizing morphology."""
         if image_type == 'morphology':
-            self._img_to_save = self.morphology_image
+            img = self.morphology_image
         elif image_type == 'color':
-            self._img_to_save = self.color_image
+            img = self.color_image
         elif image_type == 'auto':
-            # Check for no empty results (could be list or df)
-            has_morph = (self.morphology_results is not None and
-                         len(self.morphology_results) > 0)
-            has_color = (self.color_results is not None and
-                         len(self.color_results) > 0)
-
-            if has_morph and self.morphology_image is not None:
-                self._img_to_save = self.morphology_image
-            elif has_color and self.color_image is not None:
-                self._img_to_save = self.color_image
-            else:
-                # Fallback to whichever image exists
-                self._img_to_save = self.morphology_image if self.morphology_image is not None else self.color_image
+            # Prefer morphology whenever available
+            img = self.morphology_image if self.morphology_image is not None else self.color_image
         else:
             raise ValueError("image_type must be 'morphology', 'color', or 'auto'")
+
+        if img is None:
+            raise RuntimeError("No image available to save for the requested image_type.")
+
+        return img
 
     def save_csv(
         self,
@@ -166,10 +153,10 @@ class ResultsImage:
         verbose: bool = True,
     ) -> None:
         """Save the annotated image as ``<base_name>_processed.<format>``."""
-        self._resolve_img_to_save(image_type=image_type)
+        img_to_save = self._resolve_img_to_save(image_type=image_type)
         out_dir, stem = _resolve_output(self.path, base_name, output_path)
         _save_img(
-            self._img_to_save,
+            img_to_save,
             path=self.path,
             output_path=out_dir,
             base_name=f"{stem}_processed",
@@ -189,11 +176,11 @@ class ResultsImage:
         verbose: bool = True,
     ) -> None:
         """Save the annotated image and every non-empty results table."""
-        self._resolve_img_to_save(image_type=image_type)
+        img_to_save = self._resolve_img_to_save(image_type=image_type)
         out_dir, stem = _resolve_output(self.path, base_name, output_path)
 
         _save_img(
-            self._img_to_save,
+            img_to_save,
             path=self.path,
             output_path=out_dir,
             base_name=f"{stem}_processed",
