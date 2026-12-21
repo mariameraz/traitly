@@ -3,13 +3,14 @@
 Geometric measurements of fruit pericarp.
 """
 
-from typing import Dict, Tuple, Optional
+from typing import Dict, Tuple, Optional, List
 
 import cv2
 import numpy as np
 
-from ..segmentation.contours import contour_pixel_area
-
+from ..segmentation.contours import contour_pixel_area, get_internal_pericarp_contour
+from .structures import FruitData, PericarpMetricsResult
+from .config import FruitConfig
 
 def calculate_internal_cavity_area(
     inner_contour: np.ndarray,
@@ -227,3 +228,115 @@ def calculate_pericarp_thickness_radial(
         'outer_pericarp_cv_thickness': float(std_val / mean_val * 100) if mean_val > 0 else np.nan,
         f'fruit_lobedness_{prefix}': float(lobedness)
     }
+
+
+#################################################################################################
+# Calculate pericarp metrics
+#################################################################################################
+
+def calculate_pericarp_metrics(
+    filtered_locule_ids: List[int],
+    contours: List[np.ndarray],
+    fruit: FruitData,
+    img_shape: Tuple[int, int],
+    px_per_cm: Optional[float],
+    config: FruitConfig,
+    unit: str,
+    dilation_factor: Optional[float] = None,
+) -> PericarpMetricsResult:
+    """
+    Calculate internal cavity area and pericarp thickness metrics
+    for a single fruit.
+
+    Obtains the internal contour using
+    :func:`get_internal_pericarp_contour` and reuses it for area
+    calculation and radial thickness estimation.
+
+    Parameters
+    ----------
+    filtered_locule_ids : list of int
+        Contour indices of locules that passed area filtering.
+    contours : list of np.ndarray
+        Full list of all detected contours.
+    fruit : FruitData
+        Fruit data containing the original and optionally transformed
+        contour, centroid, and contour index.
+    img_shape : tuple of int
+        (height, width) of the image.
+    px_per_cm : float or None
+        Pixel-to-centimeter conversion factor. None means pixel units.
+    config : FruitConfig
+        Configuration containing the number of rays used for radial
+        thickness estimation.
+    unit : str
+        Active measurement unit, either 'cm' or 'px'.
+    dilation_factor : float or None, optional
+        Factor used for the mask dilation method. If None, the
+        internal contour is obtained using the convex hull of the
+        filtered locules.
+
+    Returns
+    -------
+    PericarpMetricsResult
+        Morphological metrics and the internal contour used for
+        their calculation.
+
+    Notes
+    -----
+    If no internal contour can be obtained, internal cavity area
+    and radial thickness metrics are returned as NaN.
+    """
+
+    # Use cm2 for area when unit is cm, px2 when unit is px
+    unit_suffix = 'cm2' if unit == 'cm' else 'px2'
+
+    # Get internal pericarp contour
+    inner_contour = get_internal_pericarp_contour(
+        locules=filtered_locule_ids,
+        contours=contours,
+        dilation_factor=dilation_factor,
+        img_shape=img_shape,
+        fruit_id=fruit.contour_id)
+
+    # Skip internal measurements when no internal contour is available
+    if len(inner_contour) == 0:
+        return PericarpMetricsResult(
+            metrics={
+                f'internal_cavity_area_{unit_suffix}': np.nan,
+                f'outer_pericarp_mean_thickness_{unit}': np.nan,
+                f'outer_pericarp_std_thickness_{unit}': np.nan,
+                'outer_pericarp_cv_thickness': np.nan,
+                f'fruit_lobedness_{unit}': np.nan
+            },
+            inner_contour=inner_contour)
+
+    # Internal cavity area (returns both cm2 and px2)
+    inner_area_cm2, inner_area_px2 = calculate_internal_cavity_area(
+        inner_contour=inner_contour, px_per_cm=px_per_cm)
+
+    # Calculate thickness (returns dict with _cm or _px keys)
+    thickness_stats = calculate_pericarp_thickness_radial(
+        outer_contour=fruit.contour,
+        inner_contour=inner_contour,
+        fruit_centroid=fruit.centroid,
+        img_shape=img_shape,
+        num_rays=config.num_rays,
+        px_per_cm=px_per_cm
+    )
+
+    # Select correct area values based on unit
+    # For internal (inner) area
+    inner_area = inner_area_cm2 if unit == 'cm' else inner_area_px2
+
+    # Filter thickness stats to only include the active unit
+    thickness_filtered = {
+        k: v for k, v in thickness_stats.items()
+        if unit in k or 'cv_' in k or 'relative' in k
+    }
+
+    metrics = {
+        f'internal_cavity_area_{unit_suffix}': inner_area,
+        **thickness_filtered
+    }
+
+    return PericarpMetricsResult(metrics=metrics, inner_contour=inner_contour)

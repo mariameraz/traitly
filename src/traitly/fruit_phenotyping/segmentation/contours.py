@@ -111,6 +111,9 @@ def get_internal_pericarp_contour(
     img_shape: Optional[Tuple] = None,
     fruit_id: Optional[int] = None,
 ) -> np.ndarray:
+    # Validate dilation factor
+    if dilation_factor is not None and dilation_factor <= 0:
+        raise ValueError(f"dilation_factor must be positive, got {dilation_factor}")
 
     if not locules:
         return np.array([]) # avoid analysing fruits with no locules (impossible to get the internal pericarp contour)

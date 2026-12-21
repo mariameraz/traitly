@@ -70,3 +70,9 @@ class LoculeMetricsResult:
     def count(self) -> int:
         """Return the number of filtered locules."""
         return len(self.data)
+
+@dataclass
+class PericarpMetricsResult:
+    """Morphological metrics and internal contour of a fruit."""
+    metrics: Dict[str, float]
+    inner_contour: np.ndarray

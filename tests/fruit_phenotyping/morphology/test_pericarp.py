@@ -4,8 +4,11 @@ import pytest
 
 from traitly.fruit_phenotyping.morphology.pericarp import (
     calculate_pericarp_thickness_radial,
-    calculate_internal_cavity_area
-)
+    calculate_internal_cavity_area,
+    calculate_pericarp_metrics)
+from traitly.fruit_phenotyping.morphology.config import FruitConfig
+from traitly.fruit_phenotyping.morphology.structures import FruitData, PericarpMetricsResult
+from traitly.fruit_phenotyping.segmentation.contours import get_internal_pericarp_contour
 
 C = (150, 150)
 SHAPE = (300, 300)
@@ -273,3 +276,107 @@ def test_internal_cavity_nonconvex_area():
 
     # Full square minus the missing 10 x 10 pixel region
     assert area_px2 == (21 * 21) - (10 * 10)
+
+
+@pytest.fixture
+def fruit_with_locules():
+    """Generate a fruit with four internal locules."""
+
+    outer_contour = _circle((100, 100), 60)
+    locule_contours = [
+        _circle((85, 85), 10), _circle((115, 85), 10),
+        _circle((85, 115), 10), _circle((115, 115), 10)]
+    contours = [outer_contour, *locule_contours]
+    fruit = FruitData(contour_id=0, original_contour=outer_contour, centroid=(100.0, 100.0))
+
+    return fruit, contours, [1, 2, 3, 4]
+
+
+@pytest.mark.parametrize("unit, px_per_cm", [("px", None), ("cm", 10.0)])
+def test_calculate_pericarp_metrics_no_locules(
+    fruit_with_locules,
+    unit,
+    px_per_cm,
+):
+    fruit, contours, _ = fruit_with_locules
+
+    result = calculate_pericarp_metrics(
+        filtered_locule_ids=[],
+        contours=contours,
+        fruit=fruit,
+        img_shape=(200, 200),
+        px_per_cm=px_per_cm,
+        config=FruitConfig(),
+        unit=unit)
+
+    assert isinstance(result, PericarpMetricsResult)
+    assert result.inner_contour.size == 0
+
+    expected_keys = {
+        f'internal_cavity_area_{unit}2',
+        f'outer_pericarp_mean_thickness_{unit}',
+        f'outer_pericarp_std_thickness_{unit}',
+        'outer_pericarp_cv_thickness',
+        f'fruit_lobedness_{unit}'}
+
+    assert set(result.metrics) == expected_keys
+    assert all(np.isnan(v) for v in result.metrics.values())
+
+def test_pericarp_metrics_reuses_inner_contour(
+    fruit_with_locules,
+    monkeypatch,
+):
+    from traitly.fruit_phenotyping.morphology import pericarp
+
+    fruit, contours, locule_ids = fruit_with_locules
+
+    original_get_contour = pericarp.get_internal_pericarp_contour
+    original_area = pericarp.calculate_internal_cavity_area
+    original_thickness = pericarp.calculate_pericarp_thickness_radial
+
+    generated_contours = []
+    area_contours = []
+    thickness_contours = []
+
+    def track_contour(*args, **kwargs):
+        contour = original_get_contour(*args, **kwargs)
+        generated_contours.append(contour)
+        return contour
+
+    def track_area(inner_contour, **kwargs):
+        area_contours.append(inner_contour)
+        return original_area(inner_contour, **kwargs)
+
+    def track_thickness(*args, **kwargs):
+        thickness_contours.append(kwargs['inner_contour'])
+        return original_thickness(*args, **kwargs)
+
+    monkeypatch.setattr(pericarp, "get_internal_pericarp_contour", track_contour)
+    monkeypatch.setattr(pericarp, "calculate_internal_cavity_area", track_area)
+    monkeypatch.setattr(pericarp, "calculate_pericarp_thickness_radial", track_thickness)
+
+    result = pericarp.calculate_pericarp_metrics(
+        filtered_locule_ids=locule_ids,
+        contours=contours,
+        fruit=fruit,
+        img_shape=(200, 200),
+        px_per_cm=None,
+        config=FruitConfig(),
+        unit='px')
+
+    # The internal contour should be generated only once
+    assert len(generated_contours) == 1
+    assert len(area_contours) == 1
+    assert len(thickness_contours) == 1
+
+    # All operations should use the same contour object
+    assert area_contours[0] is generated_contours[0]
+    assert thickness_contours[0] is generated_contours[0]
+    assert result.inner_contour is generated_contours[0]
+
+@pytest.mark.parametrize("bad", [0, -1, -0.5])
+def test_internal_pericarp_contour_invalid_dilation(bad):
+    with pytest.raises(ValueError, match="dilation_factor must be positive"):
+
+        get_internal_pericarp_contour(locules=[],
+            contours=[], dilation_factor=bad)

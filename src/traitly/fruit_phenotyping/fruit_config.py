@@ -16,14 +16,13 @@ import cv2
 import numpy as np
 
 # Internal
-from .segmentation.contours import get_internal_pericarp_contour
 from .morphology.config import FruitConfig
 from .morphology.geometry import calculate_fruit_centroids
 from .morphology.fruit import prepare_fruit_data, calculate_fruit_metrics
 from .morphology.structures import LoculeData, LoculeMetricsResult
 from .morphology.locules import (
     precalculate_locules_data, calculate_locule_statistics, process_locules)
-from .morphology.pericarp import calculate_pericarp_thickness_radial, calculate_internal_cavity_area
+from .morphology.pericarp import calculate_pericarp_metrics
 from .results_image import ResultsImage
 from .visualization.annotations import (
     draw_fruit, draw_axes, draw_rotated_box, draw_locules, draw_internal_pericarp)
@@ -219,7 +218,7 @@ def _analyze_single_fruit_morphology(
 
     Orchestrates the full per-fruit pipeline by calling, in order:
     :func:`prepare_fruit_data`, :func:`_calculate_fruit_metrics`,
-    :func:`_process_locules`, :func:`_calculate_pericarp_metrics`,
+    :func:`_process_locules`, :func:`morphology.pericarp.calculate_pericarp_metrics`,
     :func:`_calculate_symmetry_metrics`, :func:`_calculate_derived_metrics`,
     :func:`_annotate_fruit`, and :func:`_format_results`.
 
@@ -308,20 +307,24 @@ def _analyze_single_fruit_morphology(
             config=config)
 
         # 4. Calculate pericarp metrics
-        pericarp_metrics = _calculate_pericarp_metrics(
-            locule_result.filtered_ids,
-            contours,
-            fruit_data.contour,
-            fruit_data.centroid,
-            annotated_img,
-            img_shape,
-            px_per_cm,
-            config,
-            unit,
-            pericarp_int_color,
-            pericarp_int_thickness,
-            dilation_factor=dilation_factor,
-            fruit_id=fruit_id)
+        pericarp_result = calculate_pericarp_metrics(
+            filtered_locule_ids=locule_result.filtered_ids,
+            contours=contours,
+            fruit=fruit_data,
+            img_shape=img_shape,
+            px_per_cm=px_per_cm,
+            config=config,
+            unit=unit,
+            dilation_factor=dilation_factor)
+
+        pericarp_metrics = pericarp_result.metrics
+
+        # Draw internal pericarp contour
+        draw_internal_pericarp(
+            img=annotated_img,
+            inner_contour=pericarp_result.inner_contour,
+            contour_color=pericarp_int_color,
+            contour_thickness=pericarp_int_thickness)
 
         # 5. Calculate symmetry
         symmetry_metrics = _calculate_symmetry_metrics(locule_result.data,
@@ -361,125 +364,6 @@ def _analyze_single_fruit_morphology(
         symmetry_metrics=symmetry_metrics,
         derived_metrics=derived_metrics,
         unit=unit)
-
-
-def _calculate_pericarp_metrics(
-    filtered_locule_ids: List[int],
-    contours: List[np.ndarray],
-    fruit_contour: np.ndarray,
-    fruit_centroid: Tuple[float, float],
-    annotated_img: np.ndarray,
-    img_shape: Tuple[int, int],
-    px_per_cm: Optional[float],
-    config: FruitConfig,
-    unit: str,
-    pericarp_int_color: Tuple[int, int, int] = (0, 240, 240),
-    pericarp_int_thickness: int = 2,
-    dilation_factor: Optional[float] = None,
-    fruit_id: Optional[int] = None
-) -> Dict[str, float]:
-    """
-    Calculate internal cavity area and pericarp thickness metrics for a single fruit.
-
-    Obtains the internal contour using :func:`get_internal_pericarp_contour` and reuses it for area
-    calculation, radial thickness estimation, and visualization.
-
-    Parameters
-    ----------
-    filtered_locule_ids : list of int
-        Contour indices of locules that passed area filtering, forwarded
-        to :func:`calculate_internal_cavity_area` and
-        :func:`get_internal_pericarp_contour`.
-    contours : list of np.ndarray
-        Full list of all detected contours, forwarded to
-        :func:`calculate_internal_cavity_area` and
-        :func:`get_internal_pericarp_contour`.
-    fruit_contour : np.ndarray
-        Processed outer fruit contour forwarded to
-        :func:`morphology.locules.calculate_pericarp_thickness_radial` as the outer boundary.
-    fruit_centroid : tuple of float
-        ``(cx, cy)`` centroid of the fruit used as the ray origin by
-        :func:`morphology.locules.calculate_pericarp_thickness_radial`.
-    annotated_img : np.ndarray
-        BGR image modified in-place by :func:`draw_internal_pericarp()`
-        with the internal pericarp contour overlay.
-    img_shape : tuple of int
-        ``(height, width)`` of the image, forwarded to
-        :func:`morphology.locules.calculate_pericarp_thickness_radial`.
-    px_per_cm : float or None
-        Pixel-to-centimeter conversion factor forwarded to
-        :func:`calculate_internal_cavity_area` and
-        :func:`morphology.locules.calculate_pericarp_thickness_radial`. ``None`` means pixel
-        units.
-    config : FruitConfig
-        Configuration forwarded to :func:`morphology.locules.calculate_pericarp_thickness_radial`
-        for :attr:`~FruitConfig.num_rays`.
-    unit : str
-        Active measurement unit, either ``'cm'`` or ``'px'``. Controls
-        which area value is selected and which thickness keys are retained.
-    pericarp_int_color : tuple of int, optional
-        BGR color for the internal pericarp contour overlay, forwarded to
-        :func:`draw_internal_pericarp()`. Default is ``(0, 240, 240)``.
-    pericarp_int_thickness : int, optional
-        Line thickness for the internal pericarp contour overlay, forwarded
-        to :func:`draw_internal_pericarp()`. Default is 2.
-
-    Returns
-    -------
-    dict of {str : float}
-        Dictionary with ``internal_cavity_area_{unit_suffix}`` and
-        radial thickness statistics from
-        :func:`morphology.locules.calculate_pericarp_thickness_radial`, all keyed by the
-        active unit suffix.
-    """
-
-    # Validate dilation factor
-    if dilation_factor is not None and dilation_factor <= 0:
-        raise ValueError(
-            f"dilation_factor must be positive, got {dilation_factor}"
-        )
-
-    # Get internal pericarp contour
-    if not filtered_locule_ids:
-        inner_contour = np.array([])
-    else:
-        inner_contour = get_internal_pericarp_contour(
-            locules=filtered_locule_ids,
-            contours=contours,
-            dilation_factor=dilation_factor,
-            img_shape=img_shape,
-            fruit_id=fruit_id)
-
-    # Draw internal pericarp contour
-    draw_internal_pericarp(img=annotated_img, inner_contour=inner_contour,
-        contour_color=pericarp_int_color, contour_thickness=pericarp_int_thickness)
-
-    # Internal cavity area (returns both cm2 and px2)
-    inner_area_cm2, inner_area_px2 = calculate_internal_cavity_area(inner_contour=inner_contour,
-        px_per_cm=px_per_cm)
-
-    # Calculate thickness (returns dict with _cm or _px keys)
-    thickness_stats = calculate_pericarp_thickness_radial(outer_contour=fruit_contour,
-        inner_contour=inner_contour, fruit_centroid=fruit_centroid, img_shape=img_shape,
-        num_rays=config.num_rays, px_per_cm=px_per_cm)
-
-    # Select correct area values based on unit
-    # For internal (inner) area
-    inner_area = inner_area_cm2 if unit == 'cm' else inner_area_px2
-
-    # Filter thickness stats to only include the active unit
-    thickness_filtered = {
-        k: v for k, v in thickness_stats.items()
-        if unit in k or 'cv_' in k or 'relative' in k
-    }
-
-    # Use cm2 for area when unit is cm, px when unit is px
-    unit_suffix = 'cm2' if unit == 'cm' else 'px2'
-
-    return {
-       f'internal_cavity_area_{unit_suffix}': inner_area,
-        **thickness_filtered
-    }
 
 def _calculate_symmetry_metrics(
     locules_data: List[LoculeData],
@@ -547,14 +431,14 @@ def _calculate_derived_metrics(
     All inputs are expected to share the same unit system (``'cm'`` or
     ``'px'``), controlled by ``unit``. Values are retrieved directly from
     the dictionaries returned by :func:`_calculate_fruit_metrics`,
-    :func:`_calculate_pericarp_metrics`.
+    :func:`morphology.pericarp.calculate_pericarp_metrics`.
 
     Parameters
     ----------
     fruit_metrics : dict of {str : float}
         Morphological metrics as returned by :func:`_calculate_fruit_metrics`.
     pericarp_metrics : dict of {str : float}
-        Pericarp metrics as returned by :func:`_calculate_pericarp_metrics`.
+        Pericarp metrics as returned by :func:`morphology.pericarp.calculate_pericarp_metrics`.
     locule_metrics : dict of {str : float}
         Locule statistics as returned by :func:`calculate_locule_statistics`.
     unit : str
@@ -748,7 +632,7 @@ def _format_results(
     Assemble all per-fruit metrics into a flat result dictionary.
 
     Merges outputs from :func:`calculate_fruit_metrics`,
-    :func:`process_locules`, :func:`_calculate_pericarp_metrics`,
+    :func:`process_locules`, :func:`morphology.pericarp.calculate_pericarp_metrics`,
     :func:`_calculate_symmetry_metrics`, and
     :func:`_calculate_derived_metrics` into a single flat dictionary
     suitable for appending to a results list or converting to a
@@ -771,7 +655,7 @@ def _format_results(
         by :func:`process_locules`. Only the locule count and
         numerical metrics are included in the output.
     pericarp_metrics : dict of {str : float}
-        Pericarp metrics as returned by :func:`_calculate_pericarp_metrics`.
+        Pericarp metrics as returned by :func:`morphology.pericarp.calculate_pericarp_metrics`.
     symmetry_metrics : dict of {str : float}
         Symmetry scores as returned by :func:`_calculate_symmetry_metrics`.
     derived_metrics : dict of {str : float}
