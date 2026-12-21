@@ -23,10 +23,12 @@ from .processing import (
 from .morphology.config import FruitConfig
 from .morphology.geometry import calculate_fruit_centroids
 from .morphology.fruit import prepare_fruit_data, calculate_fruit_metrics
-from .morphology.structures import LoculeData
-from .morphology.locules import precalculate_locules_data
+from .morphology.structures import LoculeData, LoculeMetricsResult
+from .morphology.locules import (
+    precalculate_locules_data, calculate_locule_statistics, process_locules)
 from .results_image import ResultsImage
-from .visualization.annotations import draw_fruit, draw_axes, draw_rotated_box
+from .visualization.annotations import draw_fruit, draw_axes, draw_rotated_box, draw_locules
+
 
 from .morphology.symmetry import (
     angular_symmetry,
@@ -289,24 +291,26 @@ def _analyze_single_fruit_morphology(
     draw_rotated_box(img=annotated_img, box=fruit_result.bounding_box)
 
     unit_suffix = 'cm2' if unit == 'cm' else 'px2'
+
     if is_locule:
         # 3. Process locules
+        locule_result = process_locules(
+            locules=locules,
+            contours=contours,
+            fruit_centroid=fruit_data.centroid,
+            px_per_cm=px_per_cm,
+            config=config,
+            unit=unit,
+            locule_mask=locule_mask)
 
-        locule_metrics = _process_locules(
-            locules,
-            contours,
-            fruit_data.centroid,
-            annotated_img,
-            px_per_cm,
-            config,
-            unit,
-            locule_mask = locule_mask
-        )
+        draw_locules(
+            img=annotated_img,
+            locules=locule_result.data,
+            config=config)
 
         # 4. Calculate pericarp metrics
-
         pericarp_metrics = _calculate_pericarp_metrics(
-            locule_metrics['filtered_ids'],
+            locule_result.filtered_ids,
             contours,
             fruit_data.contour,
             fruit_data.centroid,
@@ -317,259 +321,47 @@ def _analyze_single_fruit_morphology(
             unit,
             pericarp_int_color,
             pericarp_int_thickness,
-            dilation_factor = dilation_factor,
-            fruit_id = fruit_id
-        )
-
+            dilation_factor=dilation_factor,
+            fruit_id=fruit_id)
 
         # 5. Calculate symmetry
-        symmetry_metrics = _calculate_symmetry_metrics(
-            locule_metrics['data'],
-            config,
-            precomputed_ideals
-        )
+        symmetry_metrics = _calculate_symmetry_metrics(locule_result.data,
+            config, precomputed_ideals)
 
     else:
         # When no locules, assign NaN defaults
-        locule_metrics = {
-            'data': [],
-            'filtered_ids': [],
-            'count': 0,
-             f'locules_total_area_{unit_suffix}': np.nan,
-            f'locules_mean_area_{unit_suffix}':  np.nan,
-            f'locules_std_area_{unit_suffix}':   np.nan,
-            'locules_cv_area':               np.nan,
-            'locules_mean_circularity':      np.nan,
-            'locules_std_circularity':       np.nan,
-            'locules_cv_circularity':        np.nan,
-        }
+        locule_result = LoculeMetricsResult(
+            data=[],
+            metrics=calculate_locule_statistics(locules_data=[], px_per_cm=px_per_cm,unit=unit)
+        )
+
         pericarp_metrics = {
             f'internal_cavity_area_{unit_suffix}': np.nan,
         }
+
         symmetry_metrics = {
             'locules_angular_symmetry': np.nan,
-            'locules_radial_symmetry':  np.nan,
+            'locules_radial_symmetry': np.nan,
         }
 
     # 6. Calculate derived metrics (always runs)
-    derived_metrics = _calculate_derived_metrics(
-        fruit_metrics,
-        pericarp_metrics,
-        locule_metrics,
-        unit
-    )
+    derived_metrics = _calculate_derived_metrics(fruit_metrics, pericarp_metrics,
+        locule_result.metrics, unit)
 
     # 7. Annotate image
-    _annotate_fruit(
-        fruit_data.contour,
-        sequential_id,
-        locule_metrics['count'],
-        annotated_img,
-        img_shape,
-        config
-    )
+    _annotate_fruit(fruit_data.contour, sequential_id, locule_result.count,
+        annotated_img, img_shape, config)
 
     return _format_results(
         img_name=img_name,
         label_text=label_text,
         sequential_id=sequential_id,
         fruit_metrics=fruit_metrics,
-        locule_metrics=locule_metrics,
+        locule_result=locule_result,
         pericarp_metrics=pericarp_metrics,
         symmetry_metrics=symmetry_metrics,
         derived_metrics=derived_metrics,
-        unit=unit
-    )
-
-
-def _process_locules(
-    locules: List[int],
-    contours: List[np.ndarray],
-    fruit_centroid: Tuple[float, float],
-    annotated_img: np.ndarray,
-    px_per_cm: Optional[float],
-    config: FruitConfig,
-    unit: str,
-    locule_mask: Optional[np.ndarray] = None,
-) -> Dict[str, Any]:
-    """
-    Filter and characterize locules for a single fruit.
-
-    Computes per-locule data via :func:`precalculate_locules_data`, applies
-    area filtering using :attr:`~FruitConfig.min_locule_area` and
-    :attr:`~FruitConfig.max_locule_area`. Draws locule contours and
-    centroid markers onto ``annotated_img`` in-place. Area and circularity
-    statistics are delegated to :func:`_calculate_locule_statistics`.
-
-    Parameters
-    ----------
-    locules : list of int
-        Indices into ``contours`` for candidate locule contours.
-    contours : list of np.ndarray
-        Full list of all detected contours.
-    fruit_centroid : tuple of float
-        ``(cx, cy)`` centroid of the parent fruit, forwarded to
-        :func:`precalculate_locules_data` to compute radial distances.
-    annotated_img : np.ndarray
-        BGR image modified in-place with locule contours
-        (:attr:`~FruitConfig.locule_color`,
-        :attr:`~FruitConfig.locule_thickness`) and centroid markers
-        (:attr:`~FruitConfig.centroid_locule_color`,
-        :attr:`~FruitConfig.centroid_locule_thickness`).
-    px_per_cm : float or None
-        Pixel-to-centimeter conversion factor forwarded to
-        :func:`_calculate_locule_statistics`. ``None`` means pixel units.
-    config : FruitConfig
-        Configuration with area thresholds, and
-        visualization parameters.
-    unit : str
-        Active measurement unit, either ``'cm'`` or ``'px'``, forwarded
-        to :func:`_calculate_locule_statistics`.
-
-    Returns
-    -------
-    dict of {str : Any}
-        Dictionary with keys:
-
-        - ``'data'`` – list of per-locule dicts from
-          :func:`precalculate_locules_data`.
-        - ``'filtered_ids'`` – list of contour indices that passed area
-          filtering.
-        - ``'count'`` – final locule count.
-        - Area and circularity statistics from
-          :func:`_calculate_locule_statistics`, suffixed by the active unit.
-    """
-
-    # Precalculate locule data
-    locules_data = precalculate_locules_data(contours, locules, fruit_centroid, mask = locule_mask)
-
-    # Filter by area
-    if config.max_locule_area is None:
-        filtered_data = [
-            d for d in locules_data
-            if d.area >= config.min_locule_area]
-    else:
-        filtered_data = [
-            d for d in locules_data
-            if config.min_locule_area <= d.area <= config.max_locule_area]
-
-    filtered_ids = [d.contour_id for d in filtered_data]
-
-    # Draw the original contours
-    for loc_data in filtered_data:
-        contour = loc_data.contour
-
-        if len(contour) > 0:
-            cv2.drawContours(
-                annotated_img,
-                [contour],
-                -1,
-                config.locule_color,
-                config.locule_thickness)
-
-    # Use the original locule number
-    locule_count = len(filtered_data)
-
-    # Draw centroids
-    for loc_data in filtered_data:
-        cx, cy = loc_data.centroid
-
-        cv2.circle(
-            annotated_img,
-            (int(cx), int(cy)),
-            radius=config.centroid_locule_thickness,
-            color=config.centroid_locule_color,
-            thickness=-1)
-
-    # Calculate statistics in correct unit
-    stats = _calculate_locule_statistics(filtered_data, px_per_cm, unit)
-
-    return {
-        'data': filtered_data,
-        'filtered_ids': filtered_ids,
-        'count': locule_count,
-        **stats
-    }
-
-def _calculate_locule_statistics(
-    locules_data: List[LoculeData],
-    px_per_cm: Optional[float],
-    unit: str,
-) -> Dict[str, float]:
-    """
-    Calculate area and circularity statistics for a set of locules.
-
-    Parameters
-    ----------
-    locules_data : list of dict
-        Per-locule data dicts as returned by :func:`precalculate_locules_data`,
-        each containing at minimum ``'area'`` (float, pixels²) and
-        ``'circularity'`` (float) keys.
-    px_per_cm : float or None
-        Pixel-to-centimeter conversion factor used to convert pixel² areas
-        to cm² when ``unit='cm'``. ``None`` means no conversion is applied.
-    unit : str
-        Active measurement unit, either ``'cm'`` or ``'px'``. Controls
-        the suffix of returned area keys and whether unit conversion is
-        applied.
-
-    Returns
-    -------
-    dict of {str : float}
-        Statistics dictionary with keys:
-
-        - ``locules_mean_area_{unit_suffix}``
-        - ``locules_std_area_{unit_suffix}``
-        - ``locules_cv_area``
-        - ``locules_mean_circularity``
-        - ``locules_std_circularity``
-        - ``locules_cv_circularity``
-
-        All values are ``NaN`` if ``locules_data`` is empty.
-    """
-    # Use cm2 for areas when unit is cm, px when unit is px
-    unit_suffix = 'cm2' if unit == 'cm' else 'px2'
-
-    if not locules_data:
-        return {
-            f'locules_total_area_{unit_suffix}': np.nan,
-            f'locules_mean_area_{unit_suffix}': np.nan,
-            f'locules_std_area_{unit_suffix}': np.nan,
-            'locules_cv_area': np.nan,
-            'locules_mean_circularity': np.nan,
-            'locules_std_circularity': np.nan,
-            'locules_cv_circularity': np.nan
-        }
-
-    # Extract precalculated locule areas
-    areas = np.array([d.area for d in locules_data]) # Get ALL the areas for a single fruit
-
-    # Convert to cm2 if unit is cm
-    if unit == 'cm' and px_per_cm is not None and px_per_cm > 0:
-        inv = 1.0 / (px_per_cm * px_per_cm)
-        areas = areas * inv
-
-    circularities = np.array([d.circularity for d in locules_data])
-
-    # Calculate area statistics
-    mean_area = float(areas.mean())
-    std_area = float(areas.std())
-    cv_area = float(std_area / mean_area * 100) if mean_area > 0 else np.nan
-
-    # Calculate circularity statistics
-    mean_circ = float(circularities.mean())
-    std_circ = float(circularities.std())
-    cv_circ = float(std_circ / mean_circ * 100) if mean_circ > 0 else np.nan
-
-    return {
-        f'locules_total_area_{unit_suffix}': float(areas.sum()),
-        f'locules_mean_area_{unit_suffix}': mean_area,
-        f'locules_std_area_{unit_suffix}': std_area,
-        'locules_cv_area': cv_area,
-        'locules_mean_circularity': mean_circ,
-        'locules_std_circularity': std_circ,
-        'locules_cv_circularity': cv_circ
-    }
+        unit=unit)
 
 
 def _calculate_pericarp_metrics(
@@ -746,7 +538,7 @@ def _calculate_symmetry_metrics(
 def _calculate_derived_metrics(
     fruit_metrics: Dict[str, float],
     pericarp_metrics: Dict[str, float],
-    locule_metrics: Dict[str, Any],
+    locule_metrics: Dict[str, float],
     unit: str,
 ) -> Dict[str, float]:
     """
@@ -755,7 +547,7 @@ def _calculate_derived_metrics(
     All inputs are expected to share the same unit system (``'cm'`` or
     ``'px'``), controlled by ``unit``. Values are retrieved directly from
     the dictionaries returned by :func:`_calculate_fruit_metrics`,
-    :func:`_calculate_pericarp_metrics`, and :func:`_process_locules`.
+    :func:`_calculate_pericarp_metrics`.
 
     Parameters
     ----------
@@ -763,8 +555,8 @@ def _calculate_derived_metrics(
         Morphological metrics as returned by :func:`_calculate_fruit_metrics`.
     pericarp_metrics : dict of {str : float}
         Pericarp metrics as returned by :func:`_calculate_pericarp_metrics`.
-    locule_metrics : dict of {str : Any}
-        Locule metrics as returned by :func:`_process_locules`.
+    locule_metrics : dict of {str : float}
+        Locule statistics as returned by :func:`calculate_locule_statistics`.
     unit : str
         Active measurement unit, either ``'cm'`` or ``'px'``. Controls
         which keys are retrieved from input dicts and which suffixes appear
@@ -941,13 +733,12 @@ def _annotate_fruit(
     return None
 
 
-
 def _format_results(
     img_name: str,
     label_text: str,
     sequential_id: int,
     fruit_metrics: Dict[str, float],
-    locule_metrics: Dict[str, Any],
+    locule_result: LoculeMetricsResult,
     pericarp_metrics: Dict[str, float],
     symmetry_metrics: Dict[str, float],
     derived_metrics: Dict[str, float],
@@ -956,13 +747,13 @@ def _format_results(
     """
     Assemble all per-fruit metrics into a flat result dictionary.
 
-    Merges outputs from :func:`_calculate_fruit_metrics`,
-    :func:`_process_locules`, :func:`_calculate_pericarp_metrics`,
+    Merges outputs from :func:`calculate_fruit_metrics`,
+    :func:`process_locules`, :func:`_calculate_pericarp_metrics`,
     :func:`_calculate_symmetry_metrics`, and
     :func:`_calculate_derived_metrics` into a single flat dictionary
     suitable for appending to a results list or converting to a
-    ``pd.DataFrame`` row. Internal keys ``'filtered_ids'`` and ``'data'``
-    from ``locule_metrics`` are excluded from the output.
+    ``pd.DataFrame`` row. Individual locule geometric data are not
+    included in the output.
 
     Parameters
     ----------
@@ -973,10 +764,12 @@ def _format_results(
     sequential_id : int
         One-based display ID stored under the ``'fruit_id'`` key.
     fruit_metrics : dict of {str : float}
-        Morphological metrics as returned by :func:`_calculate_fruit_metrics`.
-    locule_metrics : dict of {str : Any}
-        Locule metrics as returned by :func:`_process_locules`. The
-        ``'filtered_ids'`` and ``'data'`` keys are excluded from the output.
+        Morphological metrics as returned in
+        :attr:`FruitMetricsResult.metrics`.
+    locule_result : LoculeMetricsResult
+        Filtered locule data and morphological statistics as returned
+        by :func:`process_locules`. Only the locule count and
+        numerical metrics are included in the output.
     pericarp_metrics : dict of {str : float}
         Pericarp metrics as returned by :func:`_calculate_pericarp_metrics`.
     symmetry_metrics : dict of {str : float}
@@ -1001,12 +794,12 @@ def _format_results(
         'image_name': img_name,
         'label': label_text,
         'fruit_id': sequential_id,
-        'n_locules': locule_metrics['count'],
+        'n_locules': locule_result.count,
         'unit': unit,
 
         # Metrics filtered to single unit (cm or px)
         **fruit_metrics,
-        **{k: v for k, v in locule_metrics.items() if k not in ['filtered_ids', 'data', 'count']},
+        **locule_result.metrics,
         **pericarp_metrics,
         **symmetry_metrics,
         **derived_metrics

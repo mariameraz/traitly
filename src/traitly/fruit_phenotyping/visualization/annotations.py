@@ -1,14 +1,14 @@
 # traitly/fruit_phenotyping/visualization/annotations.py
 
 # Standard
-from typing import Tuple
+from typing import Tuple, List
 
 # Third party
 import cv2
 import numpy as np
 
 # Internal
-from ..morphology.structures import AxisResult, BoundingBoxResult, FruitData
+from ..morphology.structures import AxisResult, BoundingBoxResult, FruitData, LoculeData
 from ..fruit_config import FruitConfig
 
 def draw_axes(
@@ -54,3 +54,26 @@ def draw_fruit(
 
     cx, cy = (round(v) for v in fruit.centroid)
     cv2.circle(img, (cx, cy), config.centroid_fruit_thickness, config.centroid_fruit_color, -1)
+
+
+def draw_locules(
+    img: np.ndarray,
+    locules: List[LoculeData],
+    config: FruitConfig,
+) -> None:
+    """Draw locule contours and centroids on an image in-place."""
+
+    # Draw the original contours
+    for loc_data in locules:
+        contour = loc_data.contour
+
+        if len(contour) > 0:
+            cv2.drawContours(img, [contour], -1, config.locule_color, config.locule_thickness)
+
+    # Draw centroids
+    for loc_data in locules:
+        cx, cy = loc_data.centroid
+
+        cv2.circle(
+            img, (int(cx), int(cy)),
+            radius=config.centroid_locule_thickness, color=config.centroid_locule_color, thickness=-1)

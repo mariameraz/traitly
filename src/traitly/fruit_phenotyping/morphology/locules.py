@@ -10,7 +10,8 @@ import math
 import cv2
 import numpy as np
 
-from .structures import LoculeData
+from .structures import LoculeData, LoculeMetricsResult
+from .config import FruitConfig
 from ..segmentation.contours import locule_pixel_area
 
 def precalculate_locules_data(
@@ -97,3 +98,142 @@ def precalculate_locules_data(
 
 
     return locules_data
+
+
+def calculate_locule_statistics(
+    locules_data: List[LoculeData],
+    px_per_cm: Optional[float],
+    unit: str,
+) -> Dict[str, float]:
+    """
+    Calculate area and circularity statistics for a set of locules.
+
+    Parameters
+    ----------
+    locules_data : list of dict
+        Per-locule data dicts as returned by :func:`precalculate_locules_data`,
+        each containing at minimum ``'area'`` (float, pixels²) and
+        ``'circularity'`` (float) keys.
+    px_per_cm : float or None
+        Pixel-to-centimeter conversion factor used to convert pixel² areas
+        to cm² when ``unit='cm'``. ``None`` means no conversion is applied.
+    unit : str
+        Active measurement unit, either ``'cm'`` or ``'px'``. Controls
+        the suffix of returned area keys and whether unit conversion is
+        applied.
+
+    Returns
+    -------
+    dict of {str : float}
+        Statistics dictionary with keys:
+
+        - ``locules_mean_area_{unit_suffix}``
+        - ``locules_std_area_{unit_suffix}``
+        - ``locules_cv_area``
+        - ``locules_mean_circularity``
+        - ``locules_std_circularity``
+        - ``locules_cv_circularity``
+
+        All values are ``NaN`` if ``locules_data`` is empty.
+    """
+    # Use cm2 for areas when unit is cm, px when unit is px
+    unit_suffix = 'cm2' if unit == 'cm' else 'px2'
+
+    if not locules_data:
+        return {
+            f'locules_total_area_{unit_suffix}': np.nan,
+            f'locules_mean_area_{unit_suffix}': np.nan,
+            f'locules_std_area_{unit_suffix}': np.nan,
+            'locules_cv_area': np.nan,
+            'locules_mean_circularity': np.nan,
+            'locules_std_circularity': np.nan,
+            'locules_cv_circularity': np.nan
+        }
+
+    # Extract precalculated locule areas
+    areas = np.array([d.area for d in locules_data]) # Get ALL the areas for a single fruit
+
+    # Convert to cm2 if unit is cm
+    if unit == 'cm' and px_per_cm is not None and px_per_cm > 0:
+        inv = 1.0 / (px_per_cm * px_per_cm)
+        areas = areas * inv
+
+    circularities = np.array([d.circularity for d in locules_data])
+
+    # Calculate area statistics
+    mean_area = float(areas.mean())
+    std_area = float(areas.std())
+    cv_area = float(std_area / mean_area * 100) if mean_area > 0 else np.nan
+
+    # Calculate circularity statistics
+    mean_circ = float(circularities.mean())
+    std_circ = float(circularities.std())
+    cv_circ = float(std_circ / mean_circ * 100) if mean_circ > 0 else np.nan
+
+    return {
+        f'locules_total_area_{unit_suffix}': float(areas.sum()),
+        f'locules_mean_area_{unit_suffix}': mean_area,
+        f'locules_std_area_{unit_suffix}': std_area,
+        'locules_cv_area': cv_area,
+        'locules_mean_circularity': mean_circ,
+        'locules_std_circularity': std_circ,
+        'locules_cv_circularity': cv_circ
+    }
+
+
+def process_locules(
+    locules: List[int],
+    contours: List[np.ndarray],
+    fruit_centroid: Tuple[float, float],
+    px_per_cm: Optional[float],
+    config: FruitConfig,
+    unit: str,
+    locule_mask: Optional[np.ndarray] = None,
+) -> LoculeMetricsResult:
+    """
+    Calculate locule geometry, filter locules by area and compute
+    morphological statistics.
+
+    Parameters
+    ----------
+    locules : list of int
+        Original contour indices of the fruit locules.
+    contours : list of np.ndarray
+        All detected contours.
+    fruit_centroid : tuple of float
+        Fruit centroid used as the reference for polar coordinates.
+    px_per_cm : float or None
+        Pixel-to-centimeter conversion factor.
+    config : FruitConfig
+        Configuration containing locule area thresholds.
+    unit : str
+        Active measurement unit, either ``'cm'`` or ``'px'``.
+    locule_mask : np.ndarray or None, optional
+        Binary mask used to calculate locule areas by pixel count.
+
+    Returns
+    -------
+    LoculeMetricsResult
+        Filtered locule data and morphological statistics.
+    """
+    # Precalculate locule data
+    locules_data = precalculate_locules_data(
+        contours=contours,
+        locules=locules,
+        fruit_centroid=fruit_centroid,
+        mask=locule_mask)
+
+    # Filter by area
+    if config.max_locule_area is None:
+        filtered_data = [
+            d for d in locules_data
+            if d.area >= config.min_locule_area]
+    else:
+        filtered_data = [
+            d for d in locules_data
+            if config.min_locule_area <= d.area <= config.max_locule_area]
+
+    # Calculate statistics in correct unit
+    stats = calculate_locule_statistics(filtered_data, px_per_cm, unit)
+
+    return LoculeMetricsResult(data=filtered_data, metrics=stats)

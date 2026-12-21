@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Optional, Tuple, Dict
+from typing import Optional, Tuple, Dict, List
 
 import numpy as np
 
@@ -53,3 +53,20 @@ class LoculeData:
     contour: np.ndarray
     polar_coord: Tuple[float, float]
     circularity: float
+
+@dataclass
+class LoculeMetricsResult:
+    """Processed locules and their morphological results."""
+
+    data: List[LoculeData]
+    metrics: Dict[str, float]
+
+    @property
+    def filtered_ids(self) -> List[int]:
+        """Return the original indices of filtered locules."""
+        return [locule.contour_id for locule in self.data]
+
+    @property
+    def count(self) -> int:
+        """Return the number of filtered locules."""
+        return len(self.data)
