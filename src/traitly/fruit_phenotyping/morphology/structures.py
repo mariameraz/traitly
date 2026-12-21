@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional, Tuple, Dict, List
 
 import numpy as np
@@ -60,6 +60,7 @@ class LoculeMetricsResult:
 
     data: List[LoculeData]
     metrics: Dict[str, float]
+    symmetry_metrics: Dict[str, float] = field(default_factory=dict)
 
     @property
     def filtered_ids(self) -> List[int]:
@@ -75,4 +76,4 @@ class LoculeMetricsResult:
 class PericarpMetricsResult:
     """Morphological metrics and internal contour of a fruit."""
     metrics: Dict[str, float]
-    inner_contour: np.ndarray
+    inner_contour: Optional[np.ndarray] = None

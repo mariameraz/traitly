@@ -16,5 +16,4 @@ valid_cv2_extensions = {".jpg", ".jpeg", ".png", ".bmp", ".tiff", ".tif", ".webp
 valid_contours = {'raw', 'ellipse', 'approx', 'hull', 'circle'}
 
 # Accepted text-label positions relative to the fruit bounding box
-label_positions = {'right', 'bottom', 'left', 'top'}
-
+label_positions = {'right', 'bottom', 'left', 'top', 'none'}

@@ -47,12 +47,7 @@ from traitly.fruit_phenotyping.segmentation.mask import (
     interactive_mask_editor,
 )
 
-from traitly.fruit_phenotyping.processing import annotate_all_fruits
-
-
 from traitly.utils.manage_params import _get_params, _clean_params
-
-
 
 from traitly.utils.batch import (
     _setup_batch,
@@ -65,7 +60,6 @@ from traitly.utils.batch import (
 
 from traitly.utils import _save_parameters
 
-
 from traitly.fruit_phenotyping.results_image import ResultsImage
 
 from traitly.fruit_phenotyping.color_analysis import (
@@ -74,8 +68,10 @@ from traitly.fruit_phenotyping.color_analysis import (
     get_single_fruit_masks,
 )
 from traitly.fruit_phenotyping.fruit_config import analyze_fruits_morphology
-
 from traitly.color_correction.color_analysis import _detect_color_checker
+
+from traitly.fruit_phenotyping.morphology.config import FruitConfig
+from traitly.fruit_phenotyping.visualization.annotations import annotate_all_fruits
 
 ##########################################################################################
 # Ignore warnings from torch
@@ -1231,33 +1227,6 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
 
         self.results.color_image = self._img_copy.copy()
 
-        # Annotate independent image for color results
-        annotate_all_fruits(
-            annotated_img=self.results.color_image,
-            contours=self.workspace.contours,
-            fruit_locule_map=self.workspace.fruit_locule_map,
-            font_scale=font_size,
-            font_thickness=font_thickness,
-            pericarp_ext_color=pericarp_ext_color,
-            pericarp_ext_thickness=pericarp_ext_thickness,
-            pericarp_int_color=pericarp_int_color,
-            pericarp_int_thickness=pericarp_int_thickness,
-            locule_thickness=locule_thickness,
-            locule_color=locule_color,
-            label_position=label_position,
-            margin=10,
-            text_color=font_color,
-            label_background_color=label_color,
-            label_opacity=label_opacity,
-            dilation_factor=self.workspace.dilation_factor,
-        )
-
-        if plot:
-            plt.figure(figsize=plot_size)
-            plt.imshow(cv2.cvtColor(self.results.color_image, cv2.COLOR_BGR2RGB))
-            plt.axis("off")
-            plt.show()
-
         # use locule mask if available, otherwise use fruit mask
         if self.workspace.mask_locules is not None:
             mask = self.workspace.mask_locules
@@ -1306,6 +1275,37 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             df.insert(0, "image_name", self.workspace.img_name)
             df.insert(1, "label", self.label_text)
             self.results.color_results = df
+
+        # Annotate independent image for color results
+        self.results.color_image = self._img_copy.copy()
+
+        config = FruitConfig(
+            font_scale=font_size,
+            font_thickness=font_thickness,
+            pericarp_ext_color=pericarp_ext_color,
+            pericarp_ext_thickness=pericarp_ext_thickness,
+            locule_thickness=locule_thickness,
+            locule_color=locule_color,
+            label_position=label_position,
+            padding=10,
+            text_color=font_color,
+            label_background_color=label_color,
+            label_opacity=label_opacity)
+
+        annotate_all_fruits(
+            annotated_img=self.results.color_image,
+            contours=self.workspace.contours,
+            fruit_locule_map=self.workspace.fruit_locule_map,
+            config=config,
+            pericarp_int_color=pericarp_int_color,
+            pericarp_int_thickness=pericarp_int_thickness,
+            dilation_factor=self.workspace.dilation_factor)
+
+        if plot:
+            plt.figure(figsize=plot_size)
+            plt.imshow(cv2.cvtColor(self.results.color_image, cv2.COLOR_BGR2RGB))
+            plt.axis("off")
+            plt.show()
 
         if display_table:
             return self.results.color_results

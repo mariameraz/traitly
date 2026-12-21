@@ -20,7 +20,7 @@ class FruitConfig:
     # Visualization settings
     plot: bool = True
     plot_size: Tuple[int, int] = (20, 10)
-    font_scale: int = 1
+    font_scale: float = 1
     font_thickness: int = 2
     text_color: Tuple[int, int, int] = (0, 0, 0)
     label_background_color: Tuple[int, int, int] = (255, 255, 255)

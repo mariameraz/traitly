@@ -1,7 +1,8 @@
 import cv2
 import matplotlib.pyplot as plt
 
-from traitly.fruit_phenotyping.segmentation.contours import get_internal_pericarp_contour
+from ..morphology.config import FruitConfig
+from ..visualization.annotations import annotate_all_fruits
 
 def _fill_box(mask, x, y, w, h, expansion=0):
     x0, y0 = max(0, x - expansion), max(0, y - expansion)
@@ -21,27 +22,25 @@ def draw_detections(
     pericarp_int_thickness=2,
     dilation_factor=None,
 ):
-    """Create an annotated image copy with the detected fruits and their internal regions"""
+    """Create an annotated image copy with the detected fruits and their internal regions."""
     out = img_rgb.copy()
 
-    for fruit_id, locule_ids in fruit_locule_map.items():
-        cv2.drawContours(out, [contours[fruit_id]], -1, contour_color, contour_thickness)
+    config = FruitConfig(
+        pericarp_ext_color=contour_color,
+        pericarp_ext_thickness=contour_thickness,
+        locule_color=locule_color,
+        locule_thickness=locule_thickness,
+        label_position='top')
 
-        if not locule_ids: ## For external analysis will only draw the external fruit contour
-            continue
-
-        for loc_id in locule_ids:
-            cv2.drawContours(out, [contours[loc_id]], -1, locule_color, locule_thickness)
-
-        internal = get_internal_pericarp_contour(
-            locules=locule_ids,
-            contours=contours,
-            fruit_id=fruit_id,
-            img_shape=img_shape,
-            dilation_factor=dilation_factor,
-        )
-        if internal is not None and len(internal) > 0:
-            cv2.drawContours(out, [internal], -1, pericarp_int_color, pericarp_int_thickness)
+    annotate_all_fruits(
+        fruit_locule_map=fruit_locule_map,
+        contours=contours,
+        annotated_img=out,
+        config=config,
+        pericarp_int_color=pericarp_int_color,
+        pericarp_int_thickness=pericarp_int_thickness,
+        dilation_factor=dilation_factor,
+        img_shape=img_shape)
 
     return out
 
