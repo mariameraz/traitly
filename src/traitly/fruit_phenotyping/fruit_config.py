@@ -20,20 +20,18 @@ from .morphology.config import FruitConfig
 from .morphology.geometry import calculate_fruit_centroids
 from .morphology.fruit import prepare_fruit_data, calculate_fruit_metrics
 from .morphology.structures import (
-    LoculeData, LoculeMetricsResult, PericarpMetricsResult, FruitMetricsResult)
-from .morphology.locules import (
-    precalculate_locules_data, calculate_locule_statistics, process_locules)
+    LoculeMetricsResult, PericarpMetricsResult, FruitMetricsResult)
+from .morphology.locules import calculate_locule_statistics, process_locules
 from .morphology.pericarp import calculate_pericarp_metrics
 from .results_image import ResultsImage
 from .visualization.annotations import annotate_fruit
 
 from .morphology.symmetry import (
-    angular_symmetry,
-    radial_symmetry,
+    calculate_symmetry_metrics,
     get_unique_locule_counts,
-    precompute_ideal_angles
-    )
+    precompute_ideal_angles)
 
+from .morphology.derived import calculate_derived_metrics
 
 ##########################
 # Morphological analysis #
@@ -188,6 +186,7 @@ def analyze_fruits_morphology(
         results,
         path=path
     )
+
 #######################################
 # Single fruit morphological analysis #
 #######################################
@@ -214,12 +213,6 @@ def _analyze_single_fruit_morphology(
 ) -> Optional[Dict[str, Any]]:
     """
     Analyze a single fruit and return its morphological metrics.
-
-    Orchestrates the full per-fruit pipeline by calling, in order:
-    :func:`prepare_fruit_data`, :func:`_calculate_fruit_metrics`,
-    :func:`_process_locules`, :func:`morphology.pericarp.calculate_pericarp_metrics`,
-    :func:`_calculate_symmetry_metrics`, :func:`_calculate_derived_metrics`,
-    :func:`_annotate_fruit`, and :func:`_format_results`.
 
     Parameters
     ----------
@@ -282,9 +275,7 @@ def _analyze_single_fruit_morphology(
     fruit_result = calculate_fruit_metrics(
         fruit=fruit_data, px_per_cm=px_per_cm, unit=unit, config=config)
 
-    fruit_metrics = fruit_result.metrics
     unit_suffix = 'cm2' if unit == 'cm' else 'px2'
-    inner_contour = None
 
     if is_locule:
         # 3. Process locules
@@ -319,11 +310,12 @@ def _analyze_single_fruit_morphology(
             metrics={f'internal_cavity_area_{unit_suffix}': np.nan})
 
     # 5. Calculate symmetry
-    locule_result.symmetry_metrics = _calculate_symmetry_metrics(
-        locule_result.data, config, precomputed_ideals)
+    locule_result.symmetry_metrics = calculate_symmetry_metrics(
+        locule_result.data, precomputed_ideals)
 
     # 6. Calculate derived metrics (always runs)
-    derived_metrics = _calculate_derived_metrics(fruit_result.metrics, pericarp_result.metrics, locule_result.metrics, unit)
+    derived_metrics = calculate_derived_metrics(
+        fruit_result.metrics, pericarp_result.metrics, locule_result.metrics, unit)
 
     # 7. Format results
     result = _format_results(
@@ -353,257 +345,6 @@ def _analyze_single_fruit_morphology(
             pericarp_int_thickness=pericarp_int_thickness)
 
     return result
-
-def _calculate_symmetry_metrics(
-    locules_data: List[LoculeData],
-    config: FruitConfig,
-    precomputed_ideals: Optional[Dict[int, np.ndarray]] = None,
-) -> Dict[str, float]:
-    """
-    Calculate angular and radial symmetry scores for a fruit's locules.
-
-    Delegates angular symmetry to :func:`angular_symmetry` and radial
-    symmetry to :func:`radial_symmetry`. Returns ``NaN`` for both scores
-    if fewer than two locules are present.
-
-    Parameters
-    ----------
-    locules_data : list of dict
-        Per-locule data dicts as returned by :func:`precalculate_locules_data`.
-        Must contain at minimum the angle and distance information consumed
-        by :func:`angular_symmetry` and :func:`radial_symmetry`.
-    precomputed_ideals : dict of {int : np.ndarray} or None, optional
-        Precomputed ideal angle arrays keyed by locule count, forwarded to
-        :func:`angular_symmetry` to avoid redundant computation across
-        fruits. Default is ``None``.
-
-    Returns
-    -------
-    dict of {str : float}
-        Dictionary with keys:
-
-        - ``'locules_angular_symmetry'`` – mean angular error in radians from
-          :func:`angular_symmetry`, or ``NaN`` if fewer than 2 locules.
-        - ``'locules_radial_symmetry'`` – score in [0, 1] from
-          :func:`radial_symmetry`, or ``NaN`` if fewer than 2 locules.
-    """
-
-    if len(locules_data) < 2:
-        return {
-            'locules_angular_symmetry': np.nan,
-            'locules_radial_symmetry': np.nan
-        }
-
-    angular_sym = angular_symmetry(
-        locules_data,
-        precomputed_ideals=precomputed_ideals
-    )
-
-    radial_sym = radial_symmetry(locules_data)
-
-    return {
-        'locules_angular_symmetry': angular_sym,
-        'locules_radial_symmetry': radial_sym
-
-    }
-
-
-def _calculate_derived_metrics(
-    fruit_metrics: Dict[str, float],
-    pericarp_metrics: Dict[str, float],
-    locule_metrics: Dict[str, float],
-    unit: str,
-) -> Dict[str, float]:
-    """
-    Calculate derived area ratios and compactness from primary metrics.
-
-    All inputs are expected to share the same unit system (``'cm'`` or
-    ``'px'``), controlled by ``unit``. Values are retrieved directly from
-    the dictionaries returned by :func:`_calculate_fruit_metrics`,
-    :func:`morphology.pericarp.calculate_pericarp_metrics`.
-
-    Parameters
-    ----------
-    fruit_metrics : dict of {str : float}
-        Morphological metrics as returned by :func:`_calculate_fruit_metrics`.
-    pericarp_metrics : dict of {str : float}
-        Pericarp metrics as returned by :func:`morphology.pericarp.calculate_pericarp_metrics`.
-    locule_metrics : dict of {str : float}
-        Locule statistics as returned by :func:`calculate_locule_statistics`.
-    unit : str
-        Active measurement unit, either ``'cm'`` or ``'px'``. Controls
-        which keys are retrieved from input dicts and which suffixes appear
-        in output keys.
-
-    Returns
-    -------
-    dict of {str : float}
-        Derived metrics including:
-
-        - ``'fruit_compactness'`` – fruit area divided by bounding box area.
-        - ``outer_pericarp_area_{unit_suffix}``
-        - ``internal_flesh_area_{unit_suffix}``
-        - ``locules_total_area_{unit_suffix}``
-        - ``'outer_pericarp_to_fruit_ratio'``
-        - ``'internal_flesh_to_fruit_ratio'``
-        - ``'locules_to_fruit_ratio'``
-        - ``'locules_to_cavity_ratio'``
-
-    Warnings
-    --------
-    Key lookup for ``box_length`` and ``box_width`` currently uses
-    ``f'box_length_{unit}'`` instead of ``f'fruit_box_length_{unit}'``,
-    which will always return 0 and cause ``fruit_compactness`` to be
-    ``NaN``.
-    """
-
-    unit_suffix = 'cm2' if unit == 'cm' else 'px2'
-
-    # Reuse fruit, pericarp and locule metrics
-    fruit_area = fruit_metrics.get(f'fruit_area_{unit_suffix}', 0)
-    inner_area = pericarp_metrics.get(f'internal_cavity_area_{unit_suffix}', 0)
-    box_len = fruit_metrics.get(f'fruit_box_length_{unit}', 0)
-    box_wid = fruit_metrics.get(f'fruit_box_width_{unit}', 0)
-    locules_total_area = locule_metrics.get(f'locules_total_area_{unit_suffix}', np.nan)
-
-    # Calculate derived metrics
-    compactness = fruit_area / (box_len * box_wid) if (box_len > 0 and box_wid > 0) else np.nan
-
-    outer_pericarp_area = fruit_area - inner_area
-    internal_pericarp_area = inner_area - locules_total_area
-    result = {
-    'fruit_compactness': compactness,
-
-
-    # Absolute metrics
-    f'outer_pericarp_area_{unit_suffix}': outer_pericarp_area,
-    f'internal_flesh_area_{unit_suffix}': internal_pericarp_area,
-
-    # Ratios y percentages
-    'outer_pericarp_to_fruit_ratio': outer_pericarp_area / fruit_area if fruit_area > 0 else np.nan,
-    'internal_flesh_to_fruit_ratio': internal_pericarp_area / fruit_area if fruit_area > 0 else np.nan,
-    'locules_to_fruit_ratio': locules_total_area / fruit_area if fruit_area > 0 else np.nan,
-    'locules_to_cavity_ratio': locules_total_area / inner_area if inner_area > 0 else np.nan,
-    }
-
-    return result
-
-
-def _annotate_fruit(
-    fruit_contour: np.ndarray,
-    sequential_id: int,
-    n_locules: int,
-    annotated_img: np.ndarray,
-    img_shape: Tuple[int, int],
-    config: FruitConfig,
-) -> None:
-    """
-    Draw a text label annotation onto the fruit in the annotated image.
-
-    Computes label placement from ``cv2.boundingRect`` applied to
-    ``fruit_contour``, then draws a semi-transparent background rectangle
-    and multi-line text using ``cv2.putText``. Position is controlled by
-    :attr:`~FruitConfig.label_position` and clamped to stay within image
-    boundaries.
-
-    Parameters
-    ----------
-    fruit_contour : np.ndarray
-        Processed fruit contour used by ``cv2.boundingRect`` to derive
-        the anchor point for label placement.
-    sequential_id : int
-        One-based display ID shown in the annotation label.
-    n_locules : int
-        Number of locules shown in the label. If 0, only the fruit ID
-        is shown.
-    annotated_img : np.ndarray
-        BGR image modified in-place with the background rectangle
-        (:attr:`~FruitConfig.label_background_color`) and text
-        (:attr:`~FruitConfig.text_color`, :attr:`~FruitConfig.font_scale`,
-        :attr:`~FruitConfig.font_thickness`).
-    img_shape : tuple of int
-        ``(height, width)`` of the image, used to clamp the label
-        position within bounds.
-    config : FruitConfig
-        Configuration with :attr:`~FruitConfig.label_position`,
-        :attr:`~FruitConfig.padding`, :attr:`~FruitConfig.line_spacing`,
-        and all font and color settings.
-
-    Returns
-    -------
-    None
-    """
-
-    x, y, w, h = cv2.boundingRect(fruit_contour) # Not rotated
-
-    if n_locules == 0:
-            text = f"id {sequential_id}"
-    else:
-            text = f"id {sequential_id}: \n{n_locules} loc"
-
-    # Calculate text dimensions
-    font = cv2.FONT_HERSHEY_SIMPLEX
-    (size_w, size_h), _ = cv2.getTextSize("Test", font, config.font_scale, config.font_thickness)
-
-    single_line_height = size_h
-    num_lines = text.count('\n') + 1
-    total_height = (single_line_height * num_lines) + (15 * (num_lines - 1))
-
-
-    # Calculate max text width
-    text_width = max([
-        cv2.getTextSize(line, font, config.font_scale, config.font_thickness)[0][0]
-        for line in text.split('\n')
-    ])
-
-    # Calculate position based on label_position
-    img_height, img_width = img_shape
-
-    if config.label_position == 'none':
-        return
-
-    if config.label_position == 'top':
-        text_x = max(10, x)
-        text_y = max(total_height + 15, y - 15)
-    elif config.label_position == 'bottom':
-        text_x = max(10, x)
-        text_y = min(img_height - 15, y + h + total_height + 15)
-    elif config.label_position == 'left':
-        text_x = max(10, x - text_width - config.padding * 2 - 15)
-        text_y = max(total_height + 15, y + h // 2)
-    elif config.label_position == 'right':
-        text_x = min(img_width - text_width - config.padding * 2 - 10, x + w + 15)
-        text_y = max(total_height + 15, y + h // 2)
-    else:
-        text_x = max(10, x)
-        text_y = max(total_height + 15, y - 15)
-
-    # Ensure text stays within bounds
-    text_x = max(config.padding, min(text_x, img_width - text_width - config.padding * 2))
-    text_y = max(total_height + config.padding, min(text_y, img_height - config.padding))
-
-    # Draw background
-    x1 = max(text_x - config.padding, 0)
-    y1 = max(text_y - total_height - config.padding, 0)
-    x2 = min(text_x + text_width + config.padding, img_width)
-    y2 = min(text_y + config.padding, img_height)
-
-    if x2 > x1 and y2 > y1:
-        roi = annotated_img[y1:y2, x1:x2]
-        bg = np.full_like(roi, config.label_background_color)
-        cv2.addWeighted(bg, 0.5, roi, 0.5, 0, dst=roi)
-
-    # Draw text
-    for i, line in enumerate(text.split('\n')):
-        y_offset = text_y - (total_height - single_line_height) + \
-                   (i * (single_line_height + config.line_spacing))
-        cv2.putText(
-            annotated_img, line, (text_x, y_offset),
-            font, config.font_scale, config.text_color,
-            config.font_thickness, cv2.LINE_AA
-        )
-
-    return None
 
 
 def _format_results(

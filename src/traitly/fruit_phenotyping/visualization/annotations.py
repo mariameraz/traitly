@@ -85,9 +85,6 @@ def draw_internal_pericarp(
         return
     cv2.drawContours(img, [inner_contour], -1, contour_color, contour_thickness)
 
-#################################################################################################
-# Draw fruit label
-#################################################################################################
 
 def draw_fruit_label(
     img: np.ndarray,

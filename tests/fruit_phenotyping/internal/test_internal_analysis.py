@@ -454,16 +454,18 @@ class TestDetectFruitsBranches:
         c.workspace.mask_fruit = np.ones((10, 10), dtype=np.uint8)
 
         monkeypatch.setattr(
-            base_mod,
-            "find_fruits",
-            lambda mask, **kwargs: (["contour1"], fruit_map),
-        )
+            base_mod, "find_fruits",
+            lambda mask, **kwargs: (["contour1"], fruit_map))
+
+        monkeypatch.setattr(
+            base_mod, "draw_detections",
+            lambda img_rgb, *args, **kwargs: img_rgb)
+
         monkeypatch.setattr(internal_analysis_mod.plt, "figure", lambda *a, **k: None)
         monkeypatch.setattr(internal_analysis_mod.plt, "show", lambda: None)
         monkeypatch.setattr(internal_analysis_mod.plt, "imshow", lambda *a, **k: None)
         monkeypatch.setattr(internal_analysis_mod.plt, "axis", lambda *a, **k: None)
         monkeypatch.setattr(internal_analysis_mod.plt, "title", lambda *a, **k: None)
-        monkeypatch.setattr(internal_analysis_mod.cv2, "drawContours", lambda *a, **k: None)
         return c
 
     def test_uses_mask_locules_when_available(self, monkeypatch, tmp_path):

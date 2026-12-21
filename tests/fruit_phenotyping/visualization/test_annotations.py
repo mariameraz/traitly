@@ -98,3 +98,16 @@ def test_annotate_all_fruits_without_labels():
 
      assert img[40:120, 10:90].sum() > 0
      assert img[40:120, 140:220].sum() > 0
+
+def test_annotate_external_fruits_skips_internal_contour(monkeypatch):
+    img = np.zeros((200, 200, 3), dtype=np.uint8)
+    fruit = _rect_contour(50, 50, 80, 80)
+
+    def unexpected_call(*args, **kwargs):
+        raise AssertionError("Internal contour should not be calculated")
+
+    monkeypatch.setattr("traitly.fruit_phenotyping.visualization.annotations.get_internal_pericarp_contour",
+        unexpected_call)
+
+    annotate_all_fruits(fruit_locule_map={0: []}, contours=[fruit], annotated_img=img,config=FruitConfig())
+    assert img.sum() > 0

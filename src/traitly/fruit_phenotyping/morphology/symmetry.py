@@ -11,7 +11,7 @@ Precomputation utilities (:func:`get_unique_locule_counts` and
 image before the per-fruit loop to avoid redundant computation.
 """
 #Standard
-from typing import Optional
+from typing import Optional, Dict, List
 
 # Third party
 import numpy as np
@@ -156,3 +156,20 @@ def radial_symmetry(locules_data: list[LoculeData]) -> float:
     # Calculate the coefficient of variation (CV = standard deviation / mean)
     radii_cv = (np.std(radii) / np.mean(radii) * 100) if np.mean(radii) > 0 else np.nan
     return radii_cv
+
+def calculate_symmetry_metrics(
+    locules_data: List[LoculeData],
+    precomputed_ideals: Optional[Dict[int, np.ndarray]] = None,
+) -> Dict[str, float]:
+    """Calculate angular and radial symmetry scores for a fruit's locules."""
+    if len(locules_data) < 2:
+        return {
+            'locules_angular_symmetry': np.nan,
+            'locules_radial_symmetry': np.nan
+        }
+
+    return {
+        'locules_angular_symmetry': angular_symmetry(
+            locules_data, precomputed_ideals=precomputed_ideals),
+        'locules_radial_symmetry': radial_symmetry(locules_data)
+    }
