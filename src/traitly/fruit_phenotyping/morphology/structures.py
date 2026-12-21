@@ -84,6 +84,21 @@ class FruitMorphologyResult:
 
     fruit: FruitData
     fruit_metrics: FruitMetricsResult
-    locule_metrics: LoculeMetricsResult
-    pericarp_metrics: PericarpMetricsResult
-    derived_metrics: Dict[str, float]
+
+    locule_metrics: Optional[LoculeMetricsResult] = None
+    pericarp_metrics: Optional[PericarpMetricsResult] = None
+    derived_metrics: Dict[str, float] = field(default_factory=dict)
+
+    def to_metrics_dict(self) -> Dict[str, float]:
+        """Combine all available morphological metrics."""
+        metrics = dict(self.fruit_metrics.metrics)
+
+        if self.locule_metrics is not None:
+            metrics.update(self.locule_metrics.metrics)
+            metrics.update(self.locule_metrics.symmetry_metrics)
+        if self.pericarp_metrics is not None:
+            metrics.update(self.pericarp_metrics.metrics)
+
+        metrics.update(self.derived_metrics)
+
+        return metrics
