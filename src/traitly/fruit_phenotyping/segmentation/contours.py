@@ -13,17 +13,15 @@ from typing import List, Tuple, Optional
 import cv2
 import numpy as np
 
-def get_fruit_contour(
-    contours: List[np.ndarray],
-    fruit_id: int,
+def transform_contour(
+    contour: np.ndarray,
     contour_mode: str = 'raw',
     epsilon: float = 0.002,
 ) -> np.ndarray:
     """
-    Extract and optionally transform a fruit contour.
+    Optionally transform a contour.
 
-    Retrieves the contour at ``contours[fruit_id]`` and applies the
-    transformation specified by ``contour_mode``:
+    Applies the transformation specified by ``contour_mode``:
 
     - ``'raw'`` – returns the original contour unchanged.
     - ``'hull'`` – replaces with the convex hull via ``cv2.convexHull``.
@@ -38,11 +36,8 @@ def get_fruit_contour(
 
     Parameters
     ----------
-    contours : list of np.ndarray
-        Full list of all detected contours in OpenCV format.
-    fruit_id : int
-        Index into ``contours`` identifying the fruit. Must be in
-        ``[0, len(contours) - 1]``.
+    contour : np.ndarray
+        Contour in OpenCV format.
     contour_mode : str, optional
         Transformation to apply. One of ``'raw'``, ``'hull'``,
         ``'approx'``, ``'ellipse'``, ``'circle'``. Default is ``'raw'``.
@@ -62,49 +57,51 @@ def get_fruit_contour(
         If ``contour_mode`` is not one of the supported modes, or if
         ``'ellipse'`` mode is requested on a contour with fewer than 5
         points.
-    IndexError
-        If ``fruit_id`` is outside ``[0, len(contours) - 1]``.
     """
     valid_modes = ['raw', 'hull', 'approx', 'ellipse', 'circle']
+
     if contour_mode not in valid_modes:
-        raise ValueError(f"contour_mode must be one of {valid_modes}, got '{contour_mode}'")
-
-    if not 0 <= fruit_id < len(contours):
-        raise IndexError(f"fruit_id {fruit_id} out of range [0, {len(contours)-1}]")
-
-    fruit_contour = contours[fruit_id]
+        raise ValueError(
+            f"contour_mode must be one of {valid_modes}, "
+            f"got '{contour_mode}'")
 
     if contour_mode == 'hull':
-        fruit_contour = cv2.convexHull(fruit_contour)
+        contour = cv2.convexHull(contour)
 
     elif contour_mode == 'approx':
-        peri = cv2.arcLength(fruit_contour, True)
+        peri = cv2.arcLength(contour, True)
         epsilon = epsilon * peri
-        fruit_contour = cv2.approxPolyDP(fruit_contour, epsilon, True)
+        contour = cv2.approxPolyDP(contour, epsilon, True)
 
     elif contour_mode == 'ellipse':
-        if len(fruit_contour) < 5:
-            raise ValueError("Ellipse fitting requires at least 5 contour points")
-        ellipse = cv2.fitEllipse(fruit_contour)
+        if len(contour) < 5:
+            raise ValueError(
+                "Ellipse fitting requires at least 5 contour points")
+
+        ellipse = cv2.fitEllipse(contour)
         center = (int(ellipse[0][0]), int(ellipse[0][1]))
         axes = (int(ellipse[1][0] / 2), int(ellipse[1][1] / 2))
         angle = int(ellipse[2])
-        fruit_contour = cv2.ellipse2Poly(center, axes, angle, 0, 360, 2).reshape(-1, 1, 2)
+
+        contour = cv2.ellipse2Poly(
+            center, axes, angle, 0, 360, 2
+        ).reshape(-1, 1, 2)
 
     elif contour_mode == 'circle':
-        (x, y), radius = cv2.minEnclosingCircle(fruit_contour)
+        (x, y), radius = cv2.minEnclosingCircle(contour)
         center = (int(x), int(y))
         radius = int(radius)
 
         angles = np.linspace(0, 2 * np.pi, 36, endpoint=False)
+
         circle_points = np.column_stack([
             center[0] + radius * np.cos(angles),
             center[1] + radius * np.sin(angles)
         ]).astype(np.int32)
 
-        fruit_contour = circle_points.reshape(-1, 1, 2)
+        contour = circle_points.reshape(-1, 1, 2)
 
-    return fruit_contour
+    return contour
 
 
 def get_internal_pericarp_contour(

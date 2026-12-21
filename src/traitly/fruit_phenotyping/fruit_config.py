@@ -21,29 +21,25 @@ import numpy as np
 # ============================================================================
 # INTERNAL IMPORTS
 # ===========================================================================
+from .processing import (
+    get_internal_pericarp_area,
+    precalculate_locules_data,
+    calculate_pericarp_thickness_radial
+)
 from .morphology.config import FruitConfig
-from .morphology.geometry import (
-    calculate_axes,
-    rotate_box,
-    get_fruit_morphology,
-    calculate_fruit_centroids,
-    )
+from .morphology.geometry import calculate_fruit_centroids
+from .morphology.fruit import prepare_fruit_data, calculate_fruit_metrics
+from .segmentation.mask import merge_locules_func
+from .results_image import ResultsImage
+from .visualization.annotations import draw_fruit, draw_axes, draw_rotated_box
+
 from .morphology.symmetry import (
     angular_symmetry,
     radial_symmetry,
     get_unique_locule_counts,
     precompute_ideal_angles
     )
-from .processing import (
-    get_internal_pericarp_area,
-    precalculate_locules_data,
-    calculate_pericarp_thickness_radial
-)
 
-from .segmentation.mask import merge_locules_func
-from .results_image import ResultsImage
-from .morphology.fruit import prepare_fruit_data
-from .visualization.annotations import draw_fruit
 
 ##########################
 # Morphological analysis #
@@ -289,15 +285,13 @@ def _analyze_single_fruit_morphology(
     draw_fruit(img=annotated_img, fruit=fruit_data, config=config)
 
     # 2. Calculate fruit metrics
-    fruit_metrics = _calculate_fruit_metrics(
-        fruit_data.contour,
-        contours[fruit_id],
-        px_per_cm,
-        unit,
-        config,
-        annotated_img,
-        fruit_centroids[fruit_id]
-    )
+    fruit_result = calculate_fruit_metrics(fruit=fruit_data, px_per_cm=px_per_cm, unit=unit, config=config)
+
+    fruit_metrics = fruit_result.metrics
+
+    # Draw axes and bounding box
+    draw_axes(img=annotated_img, axes=fruit_result.axes)
+    draw_rotated_box(img=annotated_img, box=fruit_result.bounding_box)
 
     unit_suffix = 'cm2' if unit == 'cm' else 'px2'
     if is_locule:
@@ -392,117 +386,6 @@ def _analyze_single_fruit_morphology(
         unit=unit
     )
 
-
-
-def _calculate_fruit_metrics(
-    fruit_contour: np.ndarray,
-    original_contour: np.ndarray,
-    px_per_cm: Optional[float],
-    unit: str,
-    config: FruitConfig,
-    annotated_img: np.ndarray,
-    fruit_centroid: int
-) -> Dict[str, float]:
-    """
-    Calculate morphological metrics for a fruit contour.
-
-    Delegates to :func:`get_fruit_morphology` for area, perimeter and
-    circularity, :func:`calculate_axes` for the ellipse-fitted major and
-    minor axes, and :func:`rotate_box` for the minimum bounding box.
-    Axis lines and the bounding box are drawn onto ``annotated_img``
-    in-place.
-
-    Parameters
-    ----------
-    fruit_contour : np.ndarray
-        Processed contour (raw or approximated) forwarded to
-        :func:`calculate_axes` and :func:`rotate_box`.
-    original_contour : np.ndarray
-        Unprocessed contour forwarded to :func:`get_fruit_morphology` to
-        avoid distorting area and perimeter calculations by approximation.
-    px_per_cm : float or None
-        Pixel-to-centimeter conversion factor forwarded to
-        :func:`get_fruit_morphology`, :func:`calculate_axes`, and
-        :func:`rotate_box`. ``None`` means pixel units.
-    unit : str
-        Active measurement unit, either ``'cm'`` or ``'px'``. Controls
-        which values are selected from the dual-unit outputs of the
-        underlying functions.
-    config : FruitConfig
-        Configuration forwarded to :func:`get_fruit_morphology` for
-        :attr:`~FruitConfig.contour_mode` and :attr:`~FruitConfig.epsilon`.
-    annotated_img : np.ndarray
-        BGR image modified in-place by :func:`calculate_axes` (axis lines)
-        and :func:`rotate_box` (bounding box).
-
-    Returns
-    -------
-    dict of {str : float}
-        Morphological metrics keyed by the active unit suffix, including
-        ``fruit_area_{unit}2``, ``fruit_major_axis_{unit}``,
-        ``fruit_minor_axis_{unit}``, ``fruit_box_length_{unit}``,
-        ``fruit_box_width_{unit}``, and ``fruit_aspect_ratio``.
-    """
-    # Center of mass
-    cx = fruit_centroid[0]
-    cy = fruit_centroid[1]
-
-    # Get morphology (returns both _cm and _px keys)
-    morphology = get_fruit_morphology(
-        contour=original_contour,
-        px_per_cm=px_per_cm,
-        contour_mode=config.contour_mode,
-        epsilon = config.epsilon
-    )
-
-    # Calculate axes (returns: major_cm, minor_cm, major_px, minor_px)
-    major_cm, minor_cm, major_px, minor_px = calculate_axes(
-        fruit_contour,
-        px_per_cm=px_per_cm,
-        img=annotated_img,
-        draw_axes=True
-    )
-
-    # Calculate rotated box (returns: len_cm, wid_cm, len_px, wid_px)
-    box_len_cm, box_wid_cm, box_len_px, box_wid_px = rotate_box(
-        fruit_contour,
-        px_per_cm=px_per_cm,
-        img=annotated_img,
-        draw_box=True
-    )
-
-    # Select values based on unit
-    if unit == 'cm':
-        major_val = major_cm
-        minor_val = minor_cm
-        box_len_val = box_len_cm
-        box_wid_val = box_wid_cm
-    else:
-        major_val = major_px
-        minor_val = minor_px
-        box_len_val = box_len_px
-        box_wid_val = box_wid_px
-
-    # Calculate aspect ratio
-    aspect_ratio = float(box_wid_val / box_len_val) if box_len_val > 0 else np.nan
-
-    # Filter morphology to only include the active unit
-    filtered_metrics = {
-    k: v for k, v in morphology.items()
-    if (k.endswith(f'_{unit}') or k.endswith(f'_{unit}2')) or
-       not (k.endswith('_cm') or k.endswith('_cm2') or k.endswith('_px') or k.endswith('_px2'))
-    }
-
-    return {
-        **filtered_metrics,
-        'cx': cx,
-        'cy': cy,
-        f'fruit_major_axis_{unit}': major_val,
-        f'fruit_minor_axis_{unit}': minor_val,
-        f'fruit_box_length_{unit}': box_len_val,
-        f'fruit_box_width_{unit}': box_wid_val,
-        'fruit_aspect_ratio': aspect_ratio
-    }
 
 def _process_locules(
     locules: List[int],

@@ -56,11 +56,18 @@ def test_prepare_fruit_data_missing_centroid():
     assert fruit is None
 
 def test_prepare_fruit_data_skips_contour_transformation(monkeypatch):
+    contour = np.array([[0, 0], [8, 0], [8, 4], [0, 4]], dtype=np.int32).reshape(-1, 1, 2)
 
     def unexpected_call(*args, **kwargs):
-        raise AssertionError("Contour transformation should be skipped")
+        raise AssertionError(
+            "Contour transformation should be skipped")
 
-    monkeypatch.setattr("traitly.fruit_phenotyping.morphology.fruit.get_fruit_contour", unexpected_call)
+    monkeypatch.setattr("traitly.fruit_phenotyping.morphology.fruit.transform_contour", unexpected_call)
 
-    result = prepare_fruit_data(fruit_id=0, contours=[], fruit_centroids=[None], config=FruitConfig())
+    result = prepare_fruit_data(
+        fruit_id=0,
+        contours=[contour],
+        fruit_centroids=[None],
+        config=FruitConfig(contour_mode="hull"))
+
     assert result is None

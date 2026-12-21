@@ -1,10 +1,16 @@
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
 from .config import FruitConfig
-from .structures import FruitData
-from ..segmentation.contours import get_fruit_contour
+from .structures import FruitData, FruitMetricsResult
+from .geometry import (
+    get_fruit_morphology,
+    compute_axes,
+    compute_rotated_box,
+)
+
+from ..segmentation.contours import transform_contour
 
 
 def prepare_fruit_data(
@@ -14,24 +20,112 @@ def prepare_fruit_data(
     config: FruitConfig,
 ) -> Optional[FruitData]:
     """
-    Prepare contour and centroid data for a single fruit.
+    Prepare original and optionally transformed contour data for a single fruit.
 
     Returns None if the fruit centroid could not be calculated.
     """
+    # Validate fruit contour index
+    if not 0 <= fruit_id < len(contours):
+        raise IndexError(
+            f"fruit_id {fruit_id} out of range [0, {len(contours)-1}]")
+
     fruit_centroid = fruit_centroids[fruit_id]
 
+    # Skip fruits without a valid centroid
     if fruit_centroid is None:
         return None
 
-    fruit_contour = get_fruit_contour(
-        fruit_id=fruit_id,
-        contours=contours,
-        contour_mode=config.contour_mode,
-        epsilon=config.epsilon,
-    )
+    original_contour = contours[fruit_id]
+    transformed_contour = None
+
+    # Apply contour transformation but only when requested
+    if config.contour_mode != 'raw':
+        transformed_contour = transform_contour(
+            contour=original_contour,
+            contour_mode=config.contour_mode,
+            epsilon=config.epsilon)
 
     return FruitData(
         contour_id=fruit_id,
-        contour=fruit_contour,
-        centroid=fruit_centroid,
-    )
+        original_contour=original_contour,
+        transformed_contour=transformed_contour,
+        centroid=fruit_centroid)
+
+
+def calculate_fruit_metrics(
+    fruit: FruitData,
+    px_per_cm: Optional[float],
+    unit: str,
+    config: FruitConfig,
+) -> FruitMetricsResult:
+    """
+    Calculate morphological metrics and geometric data for a fruit.
+    """
+    cx, cy = fruit.centroid
+
+    # Calculate morphological traits
+    morphology = get_fruit_morphology(
+        contour=fruit.original_contour,
+        px_per_cm=px_per_cm,
+        contour_mode=config.contour_mode,
+        epsilon=config.epsilon,
+        transformed_contour=fruit.transformed_contour)
+
+    # Calculate axes
+    axes = compute_axes(
+        fruit.contour,
+        px_per_cm=px_per_cm)
+
+    # Calculate rotated bounding box
+    bounding_box = compute_rotated_box(
+        fruit.contour,
+        px_per_cm=px_per_cm)
+
+    # Select values based on unit
+    if unit == 'cm':
+        major_val = axes.major_cm
+        minor_val = axes.minor_cm
+        box_len_val = bounding_box.length_cm
+        box_wid_val = bounding_box.width_cm
+    else:
+        major_val = axes.major_px
+        minor_val = axes.minor_px
+        box_len_val = bounding_box.length_px
+        box_wid_val = bounding_box.width_px
+
+    # Calculate aspect ratio
+    aspect_ratio = (
+        float(box_wid_val / box_len_val)
+        if box_len_val > 0
+        else np.nan)
+
+    # Filter morphology to include only the active unit
+    filtered_metrics = {
+        k: v for k, v in morphology.items()
+        if (
+            k.endswith(f'_{unit}')
+            or k.endswith(f'_{unit}2')
+        ) or not (
+            k.endswith('_cm')
+            or k.endswith('_cm2')
+            or k.endswith('_px')
+            or k.endswith('_px2')
+        )
+    }
+
+    # unit -> cm2/cm or px2/px
+    metrics = {
+        **filtered_metrics,
+        'cx': cx,
+        'cy': cy,
+        f'fruit_major_axis_{unit}': major_val,
+        f'fruit_minor_axis_{unit}': minor_val,
+        f'fruit_box_length_{unit}': box_len_val,
+        f'fruit_box_width_{unit}': box_wid_val,
+        'fruit_aspect_ratio': aspect_ratio,
+    }
+
+    return FruitMetricsResult(
+        metrics=metrics,
+        axes=axes,
+        bounding_box=bounding_box)

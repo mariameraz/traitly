@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Optional, Tuple
+from typing import Optional, Tuple, Dict
 
 import numpy as np
 
@@ -9,15 +9,8 @@ class AxisResult:
     minor_cm: float
     major_px: float
     minor_px: float
-
-    major_points: Optional[
-        Tuple[np.ndarray, np.ndarray]
-    ] = None
-
-    minor_points: Optional[
-        Tuple[np.ndarray, np.ndarray]
-    ] = None
-
+    major_points: Optional[Tuple[np.ndarray, np.ndarray]] = None
+    minor_points: Optional[Tuple[np.ndarray, np.ndarray]] = None
 
 @dataclass
 class BoundingBoxResult:
@@ -30,5 +23,22 @@ class BoundingBoxResult:
 @dataclass
 class FruitData:
     contour_id: int
-    contour: np.ndarray
+    original_contour: np.ndarray
     centroid: Tuple[float, float]
+    transformed_contour: Optional[np.ndarray] = None
+
+    @property
+    def contour(self) -> np.ndarray:
+        """
+        Return the transformed contour if available, otherwise return the original contour.
+        """
+        if self.transformed_contour is not None:
+            return self.transformed_contour
+
+        return self.original_contour
+
+@dataclass
+class FruitMetricsResult:
+    metrics: Dict[str, float]
+    axes: AxisResult
+    bounding_box: BoundingBoxResult

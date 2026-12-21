@@ -19,7 +19,7 @@ from traitly.fruit_phenotyping.processing import (
 
 from traitly.fruit_phenotyping.segmentation.contours import (
     get_internal_pericarp_contour,
-    get_fruit_contour,
+    transform_contour,
 )
 
 from traitly.fruit_phenotyping.morphology.geometry import calculate_fruit_centroids
@@ -62,29 +62,24 @@ def test_precalculate_locules_data_skips_zero_area():
     data = precalculate_locules_data([degenerate], [0], (0, 0))
     assert data == []
 
-def test_get_fruit_contour_raw():
+def test_transform_contour_raw():
     cnt = _rect_contour(10, 10, 30, 30)
-    result = get_fruit_contour([cnt], 0, contour_mode="raw")
+    result = transform_contour(cnt, contour_mode="raw")
     assert np.array_equal(result, cnt)
 
-def test_get_fruit_contour_hull():
+def test_transform_contour_hull():
     cnt = _rect_contour(10, 10, 30, 30)
-    result = get_fruit_contour([cnt], 0, contour_mode="hull")
+    result = transform_contour(cnt, contour_mode="hull")
     assert result.shape[1:] == (1, 2)
 
-def test_get_fruit_contour_invalid_mode():
+def test_transform_contour_invalid_mode():
     cnt = _rect_contour(10, 10, 30, 30)
     with pytest.raises(ValueError):
-        get_fruit_contour([cnt], 0, contour_mode="bad_mode")
+        transform_contour([cnt], contour_mode="bad_mode")
 
-def test_get_fruit_contour_index_out_of_range():
+def test_transform_contour_circle_mode():
     cnt = _rect_contour(10, 10, 30, 30)
-    with pytest.raises(IndexError):
-        get_fruit_contour([cnt], 5)
-
-def test_get_fruit_contour_circle_mode():
-    cnt = _rect_contour(10, 10, 30, 30)
-    result = get_fruit_contour([cnt], 0, contour_mode="circle")
+    result = transform_contour(cnt, contour_mode="circle")
     assert len(result) == 36
 
 def test_calculate_pericarp_thickness_radial_valid():
