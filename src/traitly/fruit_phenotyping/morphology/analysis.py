@@ -16,7 +16,8 @@ import cv2
 import numpy as np
 
 # Internal
-from .config import FruitConfig
+from .config import MorphologyConfig
+from ..visualization.config import VisualizationConfig
 from .geometry import calculate_fruit_centroids
 from .fruit import prepare_fruit_data, calculate_fruit_metrics
 from .structures import FruitMorphologyResult
@@ -55,7 +56,7 @@ def analyze_fruits_morphology(
     Analyze fruit contours and extract morphological features.
 
     Iterates over every fruit in ``fruit_locule_map``, delegates per-fruit
-    analysis to :func:`_analyze_single_fruit_morphology`, and accumulates
+    analysis to :func: `analyze_single_fruit_morphology`, and accumulates
     results into a :class:`ResultsImage`. Symmetry precomputation via
     :func:`precompute_ideal_angles` and centroid precomputation via
     :func:`calculate_fruit_centroids` are performed once before the loop
@@ -94,7 +95,7 @@ def analyze_fruits_morphology(
     pericarp_int_thickness : int, optional
         Line thickness for the internal pericarp contour overlay. Default is 2.
     **kwargs
-        Additional keyword arguments forwarded to :class:`FruitConfig`.
+        Additional keyword arguments :class:`MorphologyConfig` and :class:`VisualizationConfig`.
 
     Returns
     -------
@@ -105,12 +106,23 @@ def analyze_fruits_morphology(
     if dilation_factor is not None and dilation_factor <= 0:
         raise ValueError(f"dilation_factor must be positive, got {dilation_factor}")
 
-    config_dict = {k: v for k, v in kwargs.items()
-                   if k in FruitConfig.__dataclass_fields__}
+    morphology_params = {
+        k: v
+        for k, v in kwargs.items()
+        if k in MorphologyConfig.__dataclass_fields__
+    }
 
-    config_dict['epsilon'] = epsilon
+    morphology_params["epsilon"] = epsilon
 
-    config = FruitConfig(**config_dict)
+    morphology_config = MorphologyConfig(**morphology_params)
+
+    visualization_params = {
+        k: v
+        for k, v in kwargs.items()
+        if k in VisualizationConfig.__dataclass_fields__
+    }
+
+    visualization_config = VisualizationConfig(**visualization_params)
 
     has_calibration = px_per_cm is not None and px_per_cm > 0
     unit = 'cm' if has_calibration else 'px'
@@ -156,7 +168,7 @@ def analyze_fruits_morphology(
                 fruit_centroids=fruit_centroids,
                 px_per_cm=px_per_cm,
                 img_shape=(img_height, img_width),
-                config=config,
+                config=morphology_config,
                 precomputed_ideals=precomputed_ideals,
                 unit=unit,
                 analyze_internal=analyze_internal,
@@ -175,7 +187,7 @@ def analyze_fruits_morphology(
                     img=annotated_img,
                     fruit_contour=analysis.fruit.contour,
                     sequential_id=sequential_id,
-                    config=config,
+                    config=visualization_config,
                     fruit_centroid=analysis.fruit.centroid,
                     locule_contours=[locule.contour for locule in locule_data],
                     locule_centroids=[locule.centroid for locule in locule_data],
@@ -196,9 +208,9 @@ def analyze_fruits_morphology(
             print(f"Error processing fruit {fruit_id}: {e}")
             continue
 
-    if config.plot and annotated_img is not None:
+    if visualization_config.plot and annotated_img is not None:
         import matplotlib.pyplot as plt
-        plt.figure(figsize=config.plot_size)
+        plt.figure(figsize=visualization_config.plot_size)
         plt.imshow(cv2.cvtColor(annotated_img, cv2.COLOR_BGR2RGB))
         plt.axis('off')
         plt.show()
@@ -213,7 +225,7 @@ def analyze_single_fruit_morphology(
     fruit_centroids: List[Optional[Tuple[float, float]]],
     px_per_cm: Optional[float],
     img_shape: Tuple[int, int],
-    config: FruitConfig,
+    config: MorphologyConfig,
     precomputed_ideals: Optional[Dict] = None,
     unit: str = 'px',
     analyze_internal: bool = True,
@@ -236,20 +248,12 @@ def analyze_single_fruit_morphology(
     fruit_centroids : list of tuple of float or None
         Precomputed ``(cx, cy)`` centroids for every contour. Entry is
         ``None`` if the centroid could not be computed.
-    annotated_img : np.ndarray
-        BGR image that is modified in-place with overlays and annotations.
     px_per_cm : float or None
         Pixel-to-centimeter conversion factor. ``None`` means pixel units.
-    img_name : str
-        Image filename stored in the result dictionary.
-    label_text : str
-        Treatment or label identifier stored in the result dictionary.
-    sequential_id : int
-        One-based display ID assigned to this fruit in annotation order.
     img_shape : tuple of int
         ``(height, width)`` of the image, used for boundary checks.
-    config : FruitConfig
-        Configuration dataclass with all tunable analysis parameters.
+    config : MorphologyConfig
+        Configuration parameters for morphological analysis.
     precomputed_ideals : dict or None, optional
         Precomputed ideal angle arrays keyed by locule count, used to
         accelerate angular symmetry calculation. Default is ``None``.
@@ -259,12 +263,6 @@ def analyze_single_fruit_morphology(
     analyze_internal : bool, optional
         Whether to compute locule, pericarp and symmetry metrics.
         Default is ``True``.
-    pericarp_int_color : tuple of int, optional
-        BGR color for the internal pericarp contour overlay. Default is
-        ``(0, 240, 240)``.
-    pericarp_int_thickness : int, optional
-        Line thickness for the internal pericarp contour overlay. Default is 2.
-
     Returns None if a valid fruit centroid cannot be obtained.
     """
     # 1. Prepare fruit data

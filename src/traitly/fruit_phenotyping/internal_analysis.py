@@ -70,7 +70,7 @@ from traitly.fruit_phenotyping.color_analysis import (
 from traitly.fruit_phenotyping.morphology.analysis import analyze_fruits_morphology
 from traitly.color_correction.color_analysis import _detect_color_checker
 
-from traitly.fruit_phenotyping.morphology.config import FruitConfig
+from traitly.fruit_phenotyping.visualization.config import VisualizationConfig
 from traitly.fruit_phenotyping.visualization.annotations import annotate_all_fruits
 
 ##########################################################################################
@@ -1119,7 +1119,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             annotation_source = self._img_copy if self._img_copy is not None else self.workspace.img
             self.results.color_image = annotation_source.copy()
 
-            config = FruitConfig(
+            config = VisualizationConfig(
                 font_scale=font_size,
                 font_thickness=font_thickness,
                 pericarp_ext_color=pericarp_ext_color,

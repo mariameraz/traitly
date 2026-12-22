@@ -3,7 +3,7 @@ import pytest
 
 from traitly.fruit_phenotyping.morphology.geometry import compute_rotated_box, rotate_box, compute_axes
 from traitly.fruit_phenotyping.morphology.fruit import prepare_fruit_data
-from traitly.fruit_phenotyping.morphology.analysis import FruitConfig
+from traitly.fruit_phenotyping.morphology.config import FruitConfig
 
 def test_compute_axes_rectangle():
     contour = np.array([[0, 0], [4, 0], [4, 3], [0, 3]], dtype=np.int32).reshape(-1, 1, 2)

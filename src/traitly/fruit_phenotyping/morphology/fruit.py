@@ -2,7 +2,7 @@ from typing import List, Optional, Tuple
 
 import numpy as np
 
-from .config import FruitConfig
+from .config import MorphologyConfig
 from .structures import FruitData, FruitMetricsResult
 from .geometry import (
     get_fruit_morphology,
@@ -17,7 +17,7 @@ def prepare_fruit_data(
     fruit_id: int,
     contours: List[np.ndarray],
     fruit_centroids: List[Optional[Tuple[float, float]]],
-    config: FruitConfig,
+    config: MorphologyConfig,
 ) -> Optional[FruitData]:
     """
     Prepare original and optionally transformed contour data for a single fruit.
@@ -56,7 +56,7 @@ def calculate_fruit_metrics(
     fruit: FruitData,
     px_per_cm: Optional[float],
     unit: str,
-    config: FruitConfig,
+    config: MorphologyConfig,
 ) -> FruitMetricsResult:
     """
     Calculate morphological metrics and geometric data for a fruit.

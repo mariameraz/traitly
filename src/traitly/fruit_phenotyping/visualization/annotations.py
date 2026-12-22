@@ -9,7 +9,7 @@ import numpy as np
 
 # Internal
 from traitly.utils.constants import label_positions
-from ..morphology.config import FruitConfig
+from ..morphology.config import VisualizationConfig
 from ..morphology.structures import AxisResult, BoundingBoxResult
 from ..segmentation.contours import get_internal_pericarp_contour
 
@@ -47,7 +47,7 @@ def draw_rotated_box(
 def draw_fruit(
     img: np.ndarray,
     fruit_contour: np.ndarray,
-    config: FruitConfig,
+    config: VisualizationConfig,
     fruit_centroid: Optional[Tuple[float, float]] = None,
 ) -> None:
     """Draw the fruit contour and optionally its centroid in-place."""
@@ -60,7 +60,7 @@ def draw_fruit(
 def draw_locules(
     img: np.ndarray,
     locule_contours: Sequence[np.ndarray],
-    config: FruitConfig,
+    config: VisualizationConfig,
     locule_centroids: Optional[Sequence[Tuple[float, float]]] = None,
 ) -> None:
     """Draw locule contours and optionally their centroids in-place."""
@@ -90,7 +90,7 @@ def draw_fruit_label(
     img: np.ndarray,
     fruit_contour: np.ndarray,
     sequential_id: int,
-    config: FruitConfig,
+    config: VisualizationConfig,
     n_locules: int = 0,
 ) -> None:
     """
@@ -166,7 +166,7 @@ def annotate_fruit(
     img: np.ndarray,
     fruit_contour: np.ndarray,
     sequential_id: int,
-    config: FruitConfig,
+    config: VisualizationConfig,
     *,
     fruit_centroid: Optional[Tuple[float, float]] = None,
     locule_contours: Optional[Sequence[np.ndarray]] = None,
@@ -206,7 +206,7 @@ def annotate_all_fruits(
     fruit_locule_map: Dict[int, List[int]],
     contours: List[np.ndarray],
     annotated_img: np.ndarray,
-    config: FruitConfig,
+    config: VisualizationConfig,
     pericarp_int_color: Tuple[int, int, int] = (255, 255, 0),
     pericarp_int_thickness: int = 2,
     verbose: bool = True,
