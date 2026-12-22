@@ -1,36 +1,24 @@
 # traitly/fruit_phenotyping/external_analysis.py
 """
 External fruit analysis pipeline for traitly.
-
-Provides the :class:`FruitExternalAnalyzer` class, which extends
-:class:`~traitly.fruit_phenotyping.internal_analysis.FruitInternalAnalyzer`
-for analyzing whole-fruit morphology and color without locule or internal
-pericarp segmentation. Includes support for single-image and batch folder
-processing with optional multiprocessing.
-
 """
 
-# ============================================================================
-# STANDARD LIBRARY
-# ============================================================================
+# Standard
 import copy
 import os
 import time
 from datetime import datetime
 from typing import Dict, List, Optional, Tuple
 #import logging
-# ============================================================================
-# THIRD-PARTY LIBRARIES
-# ============================================================================
+
+# Third party
 import cv2
 import matplotlib.pyplot as plt
 import numpy as np
 
-# ============================================================================
-# INTERNAL IMPORTS
-# ============================================================================
+# Internal
 from traitly.fruit_phenotyping.internal_analysis import FruitInternalAnalyzer
-
+from traitly.fruit_phenotyping._analyzer.segmentation import print_detection_summary
 from traitly.utils.batch import (
     _setup_batch,
     _print_batch_header,
@@ -282,22 +270,14 @@ class FruitExternalAnalyzer(FruitInternalAnalyzer):
             n_fruits_detected = "0"
 
         if verbose:
-            optional_config = {
-                "max_fruit_area": max_fruit_area,
-            }
-            print("\n" + "=" * 37)
-            print(
-                f"        . ݁₊ ⊹ . ݁ ⟡ ݁ Detected fruits: {n_fruits_detected} ⟡ ݁ . ⊹ ₊ ݁."
+            print_detection_summary(
+                n_fruits=len(self.workspace.fruit_locule_map or {}),
+                parameters={
+                    "min_fruit_circularity": min_fruit_circularity,
+                    "min_fruit_area": min_fruit_area,
+                    "max_fruit_area": max_fruit_area,
+                },
             )
-            print("\n > Parameters used:")
-            print(f"        - min_fruit_circularity: {min_fruit_circularity}")
-            print(f"        - min_fruit_area: {min_fruit_area}")
-
-            for parameter, value in optional_config.items():
-                if value is not None:
-                    print(f"        - {parameter}: {value}")
-
-            print("=" * 37)
 
         return None
 

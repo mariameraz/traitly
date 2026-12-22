@@ -25,6 +25,7 @@ from traitly.fruit_phenotyping import FruitInternalAnalyzer
 import traitly.fruit_phenotyping.internal_analysis as internal_analysis_mod
 from traitly.fruit_phenotyping.internal_analysis import _process_internal_image_worker
 import traitly.fruit_phenotyping._analyzer.base as base_mod
+import traitly.fruit_phenotyping.visualization.detections as detections
 from traitly.fruit_phenotyping._analyzer.label import LabelInfo
 from traitly.fruit_phenotyping._analyzer.scale import ScaleInfo
 
@@ -453,14 +454,8 @@ class TestDetectFruitsBranches:
         c = _make_analyzer(monkeypatch, tmp_path)
         c.workspace.mask_fruit = np.ones((10, 10), dtype=np.uint8)
 
-        monkeypatch.setattr(
-            base_mod, "find_fruits",
-            lambda mask, **kwargs: (["contour1"], fruit_map))
-
-        monkeypatch.setattr(
-            base_mod, "draw_detections",
-            lambda img_rgb, *args, **kwargs: img_rgb)
-
+        monkeypatch.setattr(base_mod, "find_fruits", lambda mask, **kwargs: (["contour1"], fruit_map))
+        monkeypatch.setattr(detections, "draw_detections", lambda img_rgb, *args, **kwargs: img_rgb)
         monkeypatch.setattr(internal_analysis_mod.plt, "figure", lambda *a, **k: None)
         monkeypatch.setattr(internal_analysis_mod.plt, "show", lambda: None)
         monkeypatch.setattr(internal_analysis_mod.plt, "imshow", lambda *a, **k: None)

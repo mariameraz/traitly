@@ -15,13 +15,13 @@ import numpy as np
 # ============================================================================
 # INTERNAL IMPORTS
 # ============================================================================
-from .segmentation import build_fruit_mask
+from .segmentation import build_fruit_mask, print_detection_summary
 from traitly.fruit_phenotyping.analysis_parameters import FruitAnalyzerParameters
 from traitly.fruit_phenotyping.segmentation.mask import find_fruits
 from traitly.utils.basic_functions import detect_img_name, load_img
 from traitly.utils import _save_parameters
 from traitly.utils.validation import _validate_color_image, _validate_img_suffix, _validate_path_exists
-from .helpers import draw_detections
+from ..visualization.detections import plot_detections
 from .references import resolve_label, resolve_scale, resolve_color_checker
 from .workspace import AnalysisWorkspace
 
@@ -265,45 +265,43 @@ class _BaseFruitAnalyzer:
         if self._record_analysis_parameters_saved:
             self._parameters.record_detect_fruits(locals())
 
-        self.workspace.contours, self.workspace.fruit_locule_map = find_fruits(
-            self.workspace.active_mask,
-            min_fruit_area=min_fruit_area,
-            max_fruit_area=max_fruit_area,
-            min_circularity=min_fruit_circularity,
-            min_locule_area=min_locule_area,
-            min_locules_per_fruit=min_locule_per_fruit,
-            rescale_factor=rescale_factor,
-        )
+        # Detect fruits and locules
+        self.workspace.contours, self.workspace.fruit_locule_map = (
+            find_fruits(
+                self.workspace.active_mask,
+                min_fruit_area=min_fruit_area,
+                max_fruit_area=max_fruit_area,
+                min_circularity=min_fruit_circularity,
+                min_locule_area=min_locule_area,
+                min_locules_per_fruit=min_locule_per_fruit,
+                rescale_factor=rescale_factor)
+            )
 
-        n_fruits = len(self.workspace.fruit_locule_map or {})
-
+        # Detection summary
         if verbose:
-            optional_config = {
-                "min_fruit_area": min_fruit_area,
-                "max_fruit_area": max_fruit_area,
-            }
-            print("\n" + "=" * 37)
-            print(f"        . ݁₊ ⊹ . ݁ ⟡ ݁ Detected fruits: {n_fruits} ⟡ ݁ . ⊹ ₊ ݁.")
-            print("\n > Parameters used:")
-            print(f"        - min_fruit_circularity: {min_fruit_circularity}")
-            print(f"        - min_locule_area: {min_locule_area}")
-            print(f"        - min_locule_per_fruit: {min_locule_per_fruit}")
+            print_detection_summary(
+                n_fruits=len(self.workspace.fruit_locule_map or {}),
+                parameters={
+                    "min_fruit_circularity": min_fruit_circularity,
+                    "min_locule_area": min_locule_area,
+                    "min_locule_per_fruit": min_locule_per_fruit,
+                    "min_fruit_area": min_fruit_area,
+                    "max_fruit_area": max_fruit_area
+                },
+            )
 
-            for parameter, value in optional_config.items():
-                if value is not None:
-                    print(f"        - {parameter}: {value}")
-
-            print("=" * 37)
-
+        # Update dilation factor
         if dilation_factor is not None:
             self.workspace.dilation_factor = dilation_factor
 
+        # Display detected fruits
         if plot and self.workspace.fruit_locule_map is not None:
-            img_drawn = draw_detections(
-                self.workspace.img[..., ::-1],
-                self.workspace.contours,
-                self.workspace.fruit_locule_map,
-                self.workspace.img_shape,
+            plot_detections(
+                img_rgb=self.workspace.img[..., ::-1],
+                contours=self.workspace.contours,
+                fruit_locule_map=self.workspace.fruit_locule_map,
+                img_shape=self.workspace.img_shape,
+                plot_size=plot_size,
                 contour_color=contour_color,
                 contour_thickness=contour_thickness,
                 locule_color=locule_color,
@@ -313,23 +311,13 @@ class _BaseFruitAnalyzer:
                 dilation_factor=self.workspace.dilation_factor,
             )
 
-            # Adjust fontsize according with plot size
-            fontsize = 6 + plot_size[0]
-
-            plt.figure(figsize=plot_size)
-            plt.imshow(img_drawn)
-            plt.axis("off")
-            plt.title(f"Fruits: {n_fruits}", fontsize=fontsize)
-            plt.show()
-
     def find_label(
         self,
         detect_text=False,
         language_label=["es", "en"],
         skip_qr=False,
         gpu=False,
-        verbose=True,
-    ) -> None:
+        verbose=True) -> None:
         """Detect the label ROI and optionally extract its text."""
 
         if self.workspace.img is None:

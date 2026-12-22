@@ -5,8 +5,8 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from traitly.fruit_phenotyping._analyzer.helpers import _fill_box, draw_detections, plot_reference_rois
-
+from traitly.fruit_phenotyping._analyzer.helpers import _fill_box, plot_reference_rois
+from traitly.fruit_phenotyping.visualization.detections import draw_detections
 
 def test_fill_box_basic():
     m = np.zeros((20, 20), dtype=np.uint8)

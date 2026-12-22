@@ -9,40 +9,6 @@ def _fill_box(mask, x, y, w, h, expansion=0):
     x1, y1 = x + w + expansion, y + h + expansion
     cv2.rectangle(mask, (x0, y0), (x1, y1), 255, -1)
 
-def draw_detections(
-    img_rgb,
-    contours,
-    fruit_locule_map,
-    img_shape,
-    contour_color=(0, 255, 0),
-    contour_thickness=2,
-    locule_color=(255, 0, 255),
-    locule_thickness=2,
-    pericarp_int_color=(93, 238, 255),
-    pericarp_int_thickness=2,
-    dilation_factor=None,
-):
-    """Create an annotated image copy with the detected fruits and their internal regions."""
-    out = img_rgb.copy()
-
-    config = FruitConfig(
-        pericarp_ext_color=contour_color,
-        pericarp_ext_thickness=contour_thickness,
-        locule_color=locule_color,
-        locule_thickness=locule_thickness,
-        label_position='top')
-
-    annotate_all_fruits(
-        fruit_locule_map=fruit_locule_map,
-        contours=contours,
-        annotated_img=out,
-        config=config,
-        pericarp_int_color=pericarp_int_color,
-        pericarp_int_thickness=pericarp_int_thickness,
-        dilation_factor=dilation_factor,
-        img_shape=img_shape)
-
-    return out
 
 def plot_reference_rois(
     img,

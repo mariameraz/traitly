@@ -63,3 +63,19 @@ def build_fruit_mask(
         mask = cv2.erode(mask, kernel, iterations=1)
 
     return mask
+
+def print_detection_summary(
+    n_fruits: int,
+    parameters: dict) -> None:
+    """Print the number of detected fruits and detection parameters."""
+
+    print("\n" + "=" * 37)
+    print(
+        f"        . ݁₊ ⊹ . ݁ ⟡ ݁ Detected fruits: "
+        f"{n_fruits} ⟡ ݁ . ⊹ ₊ ݁.")
+    print("\n > Parameters used:")
+    for name, value in parameters.items():
+        if value is not None:
+            print(f"        - {name}: {value}")
+
+    print("=" * 37)
