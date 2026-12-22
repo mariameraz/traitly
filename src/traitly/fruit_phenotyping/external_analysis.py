@@ -458,18 +458,6 @@ class FruitExternalAnalyzer(FruitInternalAnalyzer):
             plot_size=plot_size,
         )
 
-        keywords = ("locule", "pericarp", "internal", "symmetry")
-
-        cols_to_drop = [
-            col
-            for col in self.results.morphology_results.columns
-            if any(kw in col for kw in keywords)
-        ]
-
-        self.results.morphology_results = self.results.morphology_results.drop(
-            columns=cols_to_drop, errors="ignore"
-        )
-
         if plot and self.results.morphology_image is not None:
             plt.figure(figsize=plot_size)
             plt.imshow(cv2.cvtColor(self.results.morphology_image, cv2.COLOR_BGR2RGB))

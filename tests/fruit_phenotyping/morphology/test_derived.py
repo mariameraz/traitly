@@ -18,7 +18,6 @@ def test_calculate_derived_metrics(unit):
     result = calculate_derived_metrics(
         fruit_metrics, pericarp_metrics, locule_metrics, unit)
 
-    assert result['fruit_compactness'] == pytest.approx(100 / 120)
     assert result[f'outer_pericarp_area_{suffix}'] == pytest.approx(60)
     assert result[f'internal_flesh_area_{suffix}'] == pytest.approx(25)
     assert result['outer_pericarp_to_fruit_ratio'] == pytest.approx(0.6)

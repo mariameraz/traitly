@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from typing import Optional, Tuple, Dict, List
+from typing import Optional, Tuple, Dict, List, Any
 
 import numpy as np
 
@@ -36,6 +36,7 @@ class FruitData:
             return self.transformed_contour
 
         return self.original_contour
+
 
 @dataclass
 class FruitMetricsResult:
@@ -74,7 +75,7 @@ class LoculeMetricsResult:
 
 @dataclass
 class PericarpMetricsResult:
-    """Morphological metrics and internal contour of a fruit."""
+    """Morphological metrics and internal contour of a single fruit."""
     metrics: Dict[str, float]
     inner_contour: Optional[np.ndarray] = None
 
@@ -84,6 +85,37 @@ class FruitMorphologyResult:
 
     fruit: FruitData
     fruit_metrics: FruitMetricsResult
-    locule_metrics: LoculeMetricsResult
-    pericarp_metrics: PericarpMetricsResult
-    derived_metrics: Dict[str, float]
+
+    locule_metrics: Optional[LoculeMetricsResult] = None
+    pericarp_metrics: Optional[PericarpMetricsResult] = None
+    derived_metrics: Dict[str, float] = field(default_factory=dict)
+
+    def to_metrics_dict(self) -> Dict[str, float]:
+        """Combine all available morphological metrics."""
+        metrics = dict(self.fruit_metrics.metrics)
+
+        if self.pericarp_metrics is not None:
+            metrics.update(self.pericarp_metrics.metrics)
+
+        if self.locule_metrics is not None:
+            metrics.update(self.locule_metrics.metrics)
+            metrics.update(self.locule_metrics.symmetry_metrics)
+
+        metrics.update(self.derived_metrics)
+        return metrics
+
+    def to_record(self, sequential_id: int, unit: str,) -> Dict[str, Any]:
+        """Create a flat record containing fruit identification and metrics."""
+        cx, cy = self.fruit.centroid
+
+        record = {
+            'fruit_id': sequential_id,
+            'unit': unit,
+            'cx': cx,
+            'cy': cy}
+
+        if self.locule_metrics is not None:
+            record['n_locules'] = self.locule_metrics.count
+
+        record.update(self.to_metrics_dict())
+        return record

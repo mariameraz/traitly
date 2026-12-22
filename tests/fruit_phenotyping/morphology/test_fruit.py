@@ -28,9 +28,6 @@ def test_calculate_fruit_metrics_px():
 
     metrics = result.metrics
 
-    assert metrics["cx"] == 4.0
-    assert metrics["cy"] == 2.0
-
     assert metrics["fruit_box_length_px"] == pytest.approx(8.0)
     assert metrics["fruit_box_width_px"] == pytest.approx(4.0)
     assert metrics["fruit_aspect_ratio"] == pytest.approx(0.5)

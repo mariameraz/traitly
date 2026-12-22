@@ -1,4 +1,4 @@
-from typing import Dict, List, Optional, Tuple
+from typing import List, Optional, Tuple
 
 import numpy as np
 
@@ -61,7 +61,6 @@ def calculate_fruit_metrics(
     """
     Calculate morphological metrics and geometric data for a fruit.
     """
-    cx, cy = fruit.centroid
 
     # Calculate morphological traits
     morphology = get_fruit_morphology(
@@ -113,16 +112,22 @@ def calculate_fruit_metrics(
         )
     }
 
+    # Calculate compactness
+    unit_suffix = 'cm2' if unit == 'cm' else 'px2'
+
+    # Calculate compactness
+    fruit_area = filtered_metrics.get(f'fruit_area_{unit_suffix}', 0)
+    compactness = (fruit_area / (box_len_val * box_wid_val) if box_len_val > 0 and box_wid_val > 0 else np.nan)
+
     # unit -> cm2/cm or px2/px
     metrics = {
         **filtered_metrics,
-        'cx': cx,
-        'cy': cy,
         f'fruit_major_axis_{unit}': major_val,
         f'fruit_minor_axis_{unit}': minor_val,
         f'fruit_box_length_{unit}': box_len_val,
         f'fruit_box_width_{unit}': box_wid_val,
         'fruit_aspect_ratio': aspect_ratio,
+        'fruit_compactness': compactness,
     }
 
     return FruitMetricsResult(

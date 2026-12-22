@@ -9,7 +9,7 @@ result images. Designed to be called from higher-level analyzer classes.
 """
 
 # Standard
-from typing import List, Dict, Tuple, Optional, Any
+from typing import List, Dict, Tuple, Optional
 
 # Third party
 import cv2
@@ -19,15 +19,15 @@ import numpy as np
 from .config import FruitConfig
 from .geometry import calculate_fruit_centroids
 from .fruit import prepare_fruit_data, calculate_fruit_metrics
-from .structures import LoculeMetricsResult, PericarpMetricsResult, FruitMetricsResult, FruitMorphologyResult
-from .locules import calculate_locule_statistics, process_locules
+from .structures import FruitMorphologyResult
+from .locules import process_locules
 from .pericarp import calculate_pericarp_metrics
 from .symmetry import calculate_symmetry_metrics, get_unique_locule_counts, precompute_ideal_angles
 from .derived import calculate_derived_metrics
 
 from ..results_image import ResultsImage
 from ..visualization.annotations import annotate_fruit
-
+from ..metadata import ImageMetadata
 ##########################
 # Morphological analysis #
 ##########################
@@ -82,8 +82,9 @@ def analyze_fruits_morphology(
         Filesystem path to the original image, stored in the returned
         :class:`ResultsImage`. Default is ``None``.
     is_locule : bool, optional
-        Whether to analyze internal locule structure. If ``False``, locule,
-        pericarp, and symmetry metrics are set to ``NaN``. Default is ``True``.
+        Whether to analyze internal locule structure. If ``False``,
+        only whole-fruit morphological metrics are calculated.
+        Default is ``True``.
     epsilon : float, optional
         Approximation factor for contour simplification when
         ``contour_mode='approx'``. Default is 0.002.
@@ -106,8 +107,8 @@ def analyze_fruits_morphology(
 
     config_dict = {k: v for k, v in kwargs.items()
                    if k in FruitConfig.__dataclass_fields__}
-    config_dict['epsilon'] = epsilon
 
+    config_dict['epsilon'] = epsilon
 
     config = FruitConfig(**config_dict)
 
@@ -116,21 +117,32 @@ def analyze_fruits_morphology(
 
     annotated_img = img.copy() if annotate else None
 
-    # Precalculate angular symmetry data
-    unique_counts = get_unique_locule_counts(fruit_locule_map)
-    precomputed_ideals = precompute_ideal_angles(unique_counts)
+    # Precalculate angular symmetry data only when required
+    precomputed_ideals = None
+
+    if is_locule:
+        unique_counts = get_unique_locule_counts(fruit_locule_map)
+        precomputed_ideals = precompute_ideal_angles(unique_counts)
 
     # Precalculate fruit centroids data
     fruit_centroids = calculate_fruit_centroids(
         contours,
         mask=mask,
-        fruit_ids=list(fruit_locule_map.keys()),
-    )
+        fruit_ids=list(fruit_locule_map.keys()))
 
     # If present, filter label contour
     items = fruit_locule_map.items()
     if label_id is not None:
         items = ((fid, locs) for fid, locs in items if fid != label_id)
+
+    img_height, img_width = img.shape[:2]
+    image_metadata = ImageMetadata(
+        image_name=img_name,
+        label=label_text,
+        width_px=img_width,
+        height_px=img_height)
+
+    image_record = image_metadata.to_dict()
 
     # Create empty list to save results
     results = []
@@ -146,7 +158,7 @@ def analyze_fruits_morphology(
                 contours=contours,
                 fruit_centroids=fruit_centroids,
                 px_per_cm=px_per_cm,
-                img_shape=img.shape[:2],
+                img_shape=(img_height, img_width),
                 config=config,
                 precomputed_ideals=precomputed_ideals,
                 unit=unit,
@@ -157,34 +169,32 @@ def analyze_fruits_morphology(
             if analysis is None:
                 continue
 
-            # Format results
-            result = _format_results(
-                img_name=img_name,
-                label_text=label_text,
-                sequential_id=sequential_id,
-                fruit_result=analysis.fruit_metrics,
-                locule_result=analysis.locule_metrics,
-                pericarp_result=analysis.pericarp_metrics,
-                derived_metrics=analysis.derived_metrics,
-                unit=unit)
-
             # Annotate fruit after completing all measurements
             if annotated_img is not None:
+                locule_data = (analysis.locule_metrics.data if analysis.locule_metrics is not None else [])
+                inner_contour = (analysis.pericarp_metrics.inner_contour if analysis.pericarp_metrics is not None else None)
+
                 annotate_fruit(
                     img=annotated_img,
                     fruit_contour=analysis.fruit.contour,
                     sequential_id=sequential_id,
                     config=config,
                     fruit_centroid=analysis.fruit.centroid,
-                    locule_contours=[locule.contour for locule in analysis.locule_metrics.data],
-                    locule_centroids=[locule.centroid for locule in analysis.locule_metrics.data],
-                    inner_contour=analysis.pericarp_metrics.inner_contour,
+                    locule_contours=[locule.contour for locule in locule_data],
+                    locule_centroids=[locule.centroid for locule in locule_data],
+                    inner_contour=inner_contour,
                     axes=analysis.fruit_metrics.axes,
                     bounding_box=analysis.fruit_metrics.bounding_box,
                     pericarp_int_color=pericarp_int_color,
                     pericarp_int_thickness=pericarp_int_thickness)
 
-            results.append(result)
+            results.append({
+                **image_record,
+                **analysis.to_record(
+                    sequential_id=sequential_id,
+                    unit=unit,)
+                })
+
             sequential_id += 1
 
         except Exception as e:
@@ -274,49 +284,43 @@ def analyze_single_fruit_morphology(
 
     # 2. Calculate fruit metrics
     fruit_result = calculate_fruit_metrics(
-        fruit=fruit_data, px_per_cm=px_per_cm, unit=unit, config=config)
+        fruit=fruit_data,
+        px_per_cm=px_per_cm,
+        unit=unit,
+        config=config)
 
-    unit_suffix = 'cm2' if unit == 'cm' else 'px2'
-
-    if is_locule:
-        # 3. Process locules
-        locule_result = process_locules(
-            locules=locules,
-            contours=contours,
-            fruit_centroid=fruit_data.centroid,
-            px_per_cm=px_per_cm,
-            config=config,
-            unit=unit,
-            locule_mask=locule_mask)
-
-        # 4. Calculate pericarp metrics
-        pericarp_result = calculate_pericarp_metrics(
-            filtered_locule_ids=locule_result.filtered_ids,
-            contours=contours,
+    # Return early for external morphology
+    if not is_locule:
+        return FruitMorphologyResult(
             fruit=fruit_data,
-            img_shape=img_shape,
-            px_per_cm=px_per_cm,
-            config=config,
-            unit=unit,
-            dilation_factor=dilation_factor)
+            fruit_metrics=fruit_result)
 
-    else:
-        # Internal measurements are not performed
-        locule_result = LoculeMetricsResult(
-            data=[],
-            metrics=calculate_locule_statistics(
-                locules_data=[], px_per_cm=px_per_cm, unit=unit))
+    # 3. Process locules
+    locule_result = process_locules(
+        locules=locules,
+        contours=contours,
+        fruit_centroid=fruit_data.centroid,
+        px_per_cm=px_per_cm,
+        config=config,
+        unit=unit,
+        locule_mask=locule_mask)
 
-        pericarp_result = PericarpMetricsResult(
-            metrics={f'internal_cavity_area_{unit_suffix}': np.nan})
+    # 4. Calculate pericarp metrics
+    pericarp_result = calculate_pericarp_metrics(
+        filtered_locule_ids=locule_result.filtered_ids,
+        contours=contours,
+        fruit=fruit_data,
+        img_shape=img_shape,
+        px_per_cm=px_per_cm,
+        config=config,
+        unit=unit,
+        dilation_factor=dilation_factor)
 
     # 5. Calculate symmetry
-    locule_result.symmetry_metrics = calculate_symmetry_metrics(
-        locule_result.data, precomputed_ideals)
+    locule_result.symmetry_metrics = calculate_symmetry_metrics(locule_result.data, precomputed_ideals)
 
-    # 6. Calculate derived metrics (always runs)
-    derived_metrics = calculate_derived_metrics(
-        fruit_result.metrics, pericarp_result.metrics, locule_result.metrics, unit)
+    # 6. Calculate derived metrics
+    derived_metrics = calculate_derived_metrics(fruit_result.metrics, pericarp_result.metrics, locule_result.metrics, unit)
 
     return FruitMorphologyResult(
         fruit=fruit_data,
@@ -324,32 +328,3 @@ def analyze_single_fruit_morphology(
         locule_metrics=locule_result,
         pericarp_metrics=pericarp_result,
         derived_metrics=derived_metrics)
-
-
-def _format_results(
-    img_name: str,
-    label_text: str,
-    sequential_id: int,
-    fruit_result: FruitMetricsResult,
-    locule_result: LoculeMetricsResult,
-    pericarp_result: PericarpMetricsResult,
-    derived_metrics: Dict[str, float],
-    unit: str,
-) -> Dict[str, Any]:
-    """Assemble all per-fruit metrics into a flat result dictionary."""
-
-    return {
-        # Identification
-        'image_name': img_name,
-        'label': label_text,
-        'fruit_id': sequential_id,
-        'n_locules': locule_result.count,
-        'unit': unit,
-
-        # Morphological metrics
-        **fruit_result.metrics,
-        **locule_result.metrics,
-        **pericarp_result.metrics,
-        **locule_result.symmetry_metrics,
-        **derived_metrics
-    }
