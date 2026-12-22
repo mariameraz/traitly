@@ -12,8 +12,6 @@ from typing import Dict, List, Optional, Tuple
 #import logging
 
 # Third party
-import cv2
-import matplotlib.pyplot as plt
 import numpy as np
 
 # Internal
@@ -27,6 +25,10 @@ from traitly.utils.batch import (
     _config_from_json,
 )
 
+from traitly.fruit_phenotyping._analyzer.analysis import (
+    validate_analysis_inputs,
+    run_morphology_analysis,
+    run_color_analysis)
 #############
 # Get logs  #
 #############
@@ -341,11 +343,6 @@ class FruitExternalAnalyzer(FruitInternalAnalyzer):
         """
         Analyze fruit morphology and optionally display the annotated image.
 
-        Delegates to
-        :meth:`~traitly.fruit_phenotyping.internal_analysis.FruitInternalAnalyzer.analyze_morphology`
-        and removes internal-only columns (locule, pericarp, internal, symmetry)
-        from the results, since external analysis operates on whole fruits only.
-
         Parameters
         ----------
         contour_mode : str, optional
@@ -382,39 +379,57 @@ class FruitExternalAnalyzer(FruitInternalAnalyzer):
             Morphology results with internal-only columns removed, or None
             if ``display_table`` is False.
         """
-        super().analyze_morphology(
-            plot=False,
+        validate_analysis_inputs(self.workspace)
+
+        if self.label_text is None:
+            self.label_text = "No detected"
+
+        internal_options = {
+            "analyze_internal": False,
+            "num_rays": 0,
+            "min_locule_area": 100,
+            "max_locule_area": None,
+            "pericarp_int_color": (0, 240, 240),
+            "pericarp_int_thickness": 2,
+            "locule_color": (255, 0, 255),
+            "locule_thickness": 2,
+            "centroid_fruit_color": (255, 255, 51),
+            "centroid_fruit_thickness": 2,
+            "centroid_locule_color": (0, 255, 255),
+            "centroid_locule_thickness": 2,
+        }
+
+        self.results = run_morphology_analysis(
+            workspace=self.workspace,
+            input_path=self.input_path,
+            px_per_cm=self.px_per_cm,
+            label_text=self.label_text,
+            annotated_img=self._img_copy,
+            previous_results=self.results,
+            annotate=self._annotate,
+            # Morphology
             contour_mode=contour_mode,
             epsilon=epsilon,
-            num_rays=0,
-            font_size=font_size,
+            # Plot
+            plot=plot,
+            plot_size=plot_size,
+            # Labels
+            font_scale=font_size,
             font_thickness=font_thickness,
-            font_color=font_color,
+            text_color=font_color,
             label_position=label_position,
-            label_color=label_color,
+            label_background_color=label_color,
+            # Contours
             pericarp_ext_color=pericarp_ext_color,
             pericarp_ext_thickness=pericarp_ext_thickness,
-            # Fixed internally — not exposed to external users
-            min_locule_area=100,
-            max_locule_area=None,
-            pericarp_int_color=(0, 240, 240),
-            pericarp_int_thickness=2,
-            locule_color=(255, 0, 255),
-            locule_thickness=2,
-            centroid_fruit_color=(255, 255, 51),
-            centroid_fruit_thickness=2,
-            centroid_locule_color=(0, 255, 255),
-            centroid_locule_thickness=2,
-            display_table=True,
-            analyze_internal=False,
-            plot_size=plot_size,
+            **internal_options,
         )
 
-        if plot and self.results.morphology_image is not None:
-            plt.figure(figsize=plot_size)
-            plt.imshow(cv2.cvtColor(self.results.morphology_image, cv2.COLOR_BGR2RGB))
-            plt.axis("off")
-            plt.show()
+        if self._record_analysis_parameters_saved:
+            self._parameters.record_morphology(
+                {**locals(), **internal_options},
+                dilation_factor=self.workspace.dilation_factor,
+            )
 
         if display_table:
             return self.results.morphology_results
@@ -443,12 +458,6 @@ class FruitExternalAnalyzer(FruitInternalAnalyzer):
     ):
         """
         Extract color features from the total pericarp of each fruit.
-
-        Delegates to
-            :meth:`~traitly.fruit_phenotyping.internal_analysis.FruitInternalAnalyzer.analyze_color`
-            with ``tissue`` fixed to ``'total_pericarp'`` and removes the
-            ``'tissue'`` column from results, since external analysis does not
-            segment internal tissues.
 
         Parameters
         ----------
@@ -491,29 +500,51 @@ class FruitExternalAnalyzer(FruitInternalAnalyzer):
             Color results without the ``'tissue'`` column, or None if
             ``display_table`` is False.
         """
+        validate_analysis_inputs(self.workspace)
 
-        super().analyze_color(
+        if self.label_text is None:
+            self.label_text = "No detected"
+
+        internal_options = {
+            "tissue": "total_pericarp",
+            "pericarp_int_color": (255, 255, 0),
+            "pericarp_int_thickness": 2,
+            "locule_thickness": 2,
+            "locule_color": (255, 0, 255),
+        }
+
+        if self._record_analysis_parameters_saved:
+            self._parameters.record_color({**locals(), **internal_options},
+                dilation_factor=self.workspace.dilation_factor)
+
+        self.results = run_color_analysis(
+            workspace=self.workspace,
+            input_path=self.input_path,
+            label_text=self.label_text,
+            annotated_img=self._img_copy,
+            previous_results=self.results,
+            annotate=self._annotate,
+            # Color
             stat=stat,
-            tissue="total_pericarp",
             color_space=color_space,
-            display_table=display_table,
-            plot=plot,
-            plot_size=plot_size,
-            font_size=font_size,
-            font_thickness=font_thickness,
-            pericarp_ext_thickness=pericarp_ext_thickness,
-            pericarp_ext_color=pericarp_ext_color,
-            label_position=label_position,
-            font_color=font_color,
-            label_color=label_color,
-            label_opacity=label_opacity,
             get_color_histogram=get_color_histogram,
             dark_thresh=dark_thresh,
-        )
+            # Plot
+            plot=plot,
+            plot_size=plot_size,
+            # Labels
+            font_scale=font_size,
+            font_thickness=font_thickness,
+            text_color=font_color,
+            label_position=label_position,
+            label_background_color=label_color,
+            label_opacity=label_opacity,
+            # Contours
+            pericarp_ext_color=pericarp_ext_color,
+            pericarp_ext_thickness=pericarp_ext_thickness,
+            **internal_options)
 
-        self.results.color_results = self.results.color_results.drop(
-            columns="tissue", errors="ignore"
-        )
+        self.results.color_results = self.results.color_results.drop(columns="tissue", errors="ignore")
 
         if display_table:
             return self.results.color_results

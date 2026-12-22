@@ -96,8 +96,7 @@ def run_color_analysis(
     plot_size,
     pericarp_int_color,
     pericarp_int_thickness,
-    **annotation_options,
-) -> ResultsImage:
+    **annotation_options) -> ResultsImage:
     """Execute color analysis and store the resulting measurements."""
     results = previous_results
 
