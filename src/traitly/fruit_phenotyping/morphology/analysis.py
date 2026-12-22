@@ -41,7 +41,7 @@ def analyze_fruits_morphology(
     label_text: str,
     label_id: Optional[int] = None,
     path: Optional[str] = None,
-    is_locule: bool = True,
+    analyze_internal: bool = True,
     epsilon: float = 0.002,
     pericarp_int_color: Tuple[int, int, int] = (0, 240, 240),
     pericarp_int_thickness: int = 2,
@@ -81,7 +81,7 @@ def analyze_fruits_morphology(
     path : str or None, optional
         Filesystem path to the original image, stored in the returned
         :class:`ResultsImage`. Default is ``None``.
-    is_locule : bool, optional
+    analyze_internal : bool, optional
         Whether to analyze internal locule structure. If ``False``,
         only whole-fruit morphological metrics are calculated.
         Default is ``True``.
@@ -120,7 +120,7 @@ def analyze_fruits_morphology(
     # Precalculate angular symmetry data only when required
     precomputed_ideals = None
 
-    if is_locule:
+    if analyze_internal:
         unique_counts = get_unique_locule_counts(fruit_locule_map)
         precomputed_ideals = precompute_ideal_angles(unique_counts)
 
@@ -162,7 +162,7 @@ def analyze_fruits_morphology(
                 config=config,
                 precomputed_ideals=precomputed_ideals,
                 unit=unit,
-                is_locule=is_locule,
+                analyze_internal=analyze_internal,
                 dilation_factor=dilation_factor,
                 locule_mask=locule_mask)
 
@@ -221,7 +221,7 @@ def analyze_single_fruit_morphology(
     config: FruitConfig,
     precomputed_ideals: Optional[Dict] = None,
     unit: str = 'px',
-    is_locule: bool = True,
+    analyze_internal: bool = True,
     dilation_factor: Optional[float] = None,
     locule_mask: Optional[np.ndarray] = None,
 ) -> Optional[FruitMorphologyResult]:
@@ -261,7 +261,7 @@ def analyze_single_fruit_morphology(
     unit : str, optional
         Active measurement unit, either ``'cm'`` or ``'px'``.
         Default is ``'px'``.
-    is_locule : bool, optional
+    analyze_internal : bool, optional
         Whether to compute locule, pericarp and symmetry metrics.
         Default is ``True``.
     pericarp_int_color : tuple of int, optional
@@ -290,7 +290,7 @@ def analyze_single_fruit_morphology(
         config=config)
 
     # Return early for external morphology
-    if not is_locule:
+    if not analyze_internal:
         return FruitMorphologyResult(
             fruit=fruit_data,
             fruit_metrics=fruit_result)

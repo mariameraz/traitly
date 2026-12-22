@@ -791,7 +791,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         centroid_locule_color: Tuple[int, int, int] = (0, 255, 255),
         centroid_locule_thickness: int = 2,
         display_table: Optional[bool] = True,
-        is_locule: bool = True,
+        analyze_internal: bool = True,
         dilation_factor: Optional[float] = None,
     ) -> Optional[pd.DataFrame]:
         """
@@ -863,7 +863,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             Radius of locule centroid markers in pixels. Default is 2.
         display_table : bool or None, optional
             If True, return the morphology results DataFrame. Default is True.
-        is_locule : bool, optional
+        analyze_internal : bool, optional
             If False, skip locule, pericarp, and symmetry metrics. Default is
             True.
 
@@ -951,7 +951,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             locule_color=locule_color,
             locule_thickness=locule_thickness,
             # Extra
-            is_locule=is_locule,
+            analyze_internal=analyze_internal,
         )
 
         if saved_color_results is not None:
@@ -983,7 +983,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
                 "centroid_fruit_thickness": centroid_fruit_thickness,
                 "centroid_locule_color": centroid_locule_color,
                 "centroid_locule_thickness": centroid_locule_thickness,
-                "is_locule": is_locule,
+                "analyze_internal": analyze_internal,
                 "dilation_factor": self.workspace.dilation_factor,
             }
 

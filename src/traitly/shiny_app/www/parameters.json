@@ -92,7 +92,7 @@
       255
     ],
     "centroid_locule_thickness": 2,
-    "is_locule": true,
+    "analyze_internal": true,
     "alpha": null
   },
   "analyze_color_params": {}

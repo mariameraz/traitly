@@ -17,7 +17,7 @@ def test_annotation_does_not_change_metrics():
         "px_per_cm": None,
         "img_name": "test.jpg",
         "label_text": "test",
-        "is_locule": False,
+        "analyze_internal": False,
         "plot": False
     }
 
@@ -52,7 +52,7 @@ def test_annotation_disabled_skips_drawing(monkeypatch):
         px_per_cm=None,
         img_name="test.jpg",
         label_text="test",
-        is_locule=False,
+        analyze_internal=False,
         annotate=False,
         plot=False)
 

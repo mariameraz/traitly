@@ -454,7 +454,7 @@ class FruitExternalAnalyzer(FruitInternalAnalyzer):
             centroid_locule_color=(0, 255, 255),
             centroid_locule_thickness=2,
             display_table=True,
-            is_locule=False,
+            analyze_internal=False,
             plot_size=plot_size,
         )
 
@@ -599,7 +599,7 @@ class FruitExternalAnalyzer(FruitInternalAnalyzer):
             "centroid_locule_thickness",
             "centroid_fruit_color",
             "centroid_fruit_thickness",
-            "is_locule",
+            "analyze_internal",
             "dilation_factor",
         ),
         "analyze_color_params": (
