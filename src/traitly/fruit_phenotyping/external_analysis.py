@@ -129,34 +129,6 @@ class FruitExternalAnalyzer(FruitInternalAnalyzer):
 
         self.external_features = None
 
-    def find_label(self,
-        detect_text=False,
-        language_label=["es", "en"],
-        skip_qr=False,
-        gpu=False,
-        verbose=True) -> None:
-
-        super().find_label(
-            detect_text = detect_text,
-            language_label = language_label,
-            skip_qr = skip_qr,
-            gpu = gpu,
-            verbose = verbose
-        )
-
-    def calibration(self, plot=False, plot_size=(5, 5), font_size=3,
-                        confidence=0.6, verbose=True, width_cm=None,
-                        length_cm=None, diameter_cm=None, skip_yolo=False,
-                        px_per_cm=None) -> None:
-
-        super().calibration(
-            plot = plot, plot_size = plot_size, font_size = font_size,
-            confidence = confidence, skip_yolo = skip_yolo,
-            length_cm = length_cm, width_cm = width_cm, diameter_cm = diameter_cm,
-            px_per_cm = px_per_cm, verbose = verbose
-        )
-
-
     def setup_measurements(
         self,
         plot: bool = False,

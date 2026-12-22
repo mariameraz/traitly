@@ -32,10 +32,8 @@ import pandas as pd
 # INTERNAL IMPORTS
 # ============================================================================
 from traitly.fruit_phenotyping._analyzer.base import _BaseFruitAnalyzer
-
 from traitly.fruit_phenotyping._analyzer.label import detect_label_info
 from traitly.fruit_phenotyping._analyzer.scale import calibrate_scale
-
 from traitly.fruit_phenotyping._analyzer.helpers import plot_reference_rois
 
 
@@ -58,8 +56,6 @@ from traitly.utils.batch import (
 )
 
 
-from traitly.utils import _save_parameters
-
 from traitly.fruit_phenotyping.results_image import ResultsImage
 
 from traitly.fruit_phenotyping.color_analysis import (
@@ -68,7 +64,6 @@ from traitly.fruit_phenotyping.color_analysis import (
     get_single_fruit_masks,
 )
 from traitly.fruit_phenotyping.morphology.analysis import analyze_fruits_morphology
-from traitly.color_correction.color_analysis import _detect_color_checker
 
 from traitly.fruit_phenotyping.visualization.config import VisualizationConfig
 from traitly.fruit_phenotyping.visualization.annotations import annotate_all_fruits
@@ -164,68 +159,10 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
 
         super().__init__(path)
 
-        # setup_measurements
-        self.px_per_cm = None
-        self.label_text = None
-
-        # create_mask
+        # Locule contrast enhacement
         self.l_transformed = None
-
-        # analyze fruits
+        # Analysis results
         self.results = None
-        self._img_copy = None
-
-        # detect_color_checker
-        self._color_charts = None
-
-
-    def find_label(self,
-        detect_text=False,
-        language_label=["es", "en"],
-        skip_qr=False,
-        gpu=False,
-        verbose=True) -> None:
-        """Detect the label ROI and, optionally, its text (QR first, then OCR)."""
-        if self.workspace.img is None:
-            raise ValueError("No image loaded. Run load_image() first.")
-
-        if self._record_analysis_parameters_saved:
-            self._parameters.record_label(locals())
-
-        label = detect_label_info(
-            self.workspace.img, detect_text=detect_text, languages=language_label,
-            gpu=gpu, skip_qr=skip_qr, known_text=self.label_text, verbose=verbose,
-        )
-        self.label_text = label.text
-        self.workspace.label_roi = label.roi
-
-        return None
-
-    def calibration(self, plot=False, plot_size=(5, 5), font_size=3,
-                        confidence=0.6, verbose=True, width_cm=None,
-                        length_cm=None, diameter_cm=None, skip_yolo=False,
-                        px_per_cm=None) -> None:
-        """Compute the px/cm scale (known px/cm, known area, or size reference)."""
-        if self.workspace.img is None:
-            raise ValueError("No image loaded. Run load_image() first.")
-
-        if self._record_analysis_parameters_saved:
-            self._parameters.record_calibration(locals())
-
-        scale = calibrate_scale(
-            self.workspace.img, width_cm=width_cm, length_cm=length_cm,
-            diameter_cm=diameter_cm, fixed_px_per_cm=px_per_cm,
-            skip_yolo=skip_yolo, confidence=confidence,
-            font_size=font_size, verbose=verbose,
-        )
-        self.px_per_cm = scale.px_per_cm
-        self.workspace.ref_roi = scale.ref_roi
-        self._img_copy = scale.annotated_img
-
-        if plot and self.workspace.ref_roi:
-            plot_reference_rois(self._img_copy, self.workspace.ref_roi, plot_size=plot_size)
-
-        return None
 
     ##########################################################################################
     # Wrapper: label + size reference detection
@@ -924,18 +861,10 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         if display_table:
             return self.results.morphology_results
 
-    ##########################################################################################
-    #                                     PARAMETERS
-
-    ##########################################################################################
-    # OPTIONAL: Save all the parameters used in the session
-    ##########################################################################################
-    def save_parameters(self, output_path=None):
-        _save_parameters(self.input_path, self._parameters, output_path)
 
     ##########################################################################################
     #                                     COLOR ANALYSIS
-
+    #
     ##########################################################################################
     # Extract color measurements for different fruit tissues
     ##########################################################################################
@@ -1150,59 +1079,6 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         if display_table:
             return self.results.color_results
 
-    ##########################################################################################
-    # Color correction
-    ##########################################################################################
-
-    def detect_color_checker(
-        self,
-        plot: bool = False,
-        plot_size: Tuple[int, int] = (5, 5),
-        verbose: bool = True,
-    ) -> None:
-        """
-        Detect a Macbeth color checker card and store its bounding coordinates.
-
-        Uses ``cv2.mcc.CCheckerDetector`` on a downscaled copy of the image
-        for speed, then scales detected coordinates back to full resolution.
-        Draws the detected grid onto :attr:`img_copy` and stores bounding
-        coordinates in :attr:`checker_coords` for ROI removal in
-        :meth:`generate_fruit_mask`.
-
-        Parameters
-        ----------
-        plot : bool, optional
-            If True, display the cropped color checker region. Default is
-            False.
-        plot_size : tuple of int, optional
-            Figure size for the color checker plot. Default is (5, 5).
-        verbose : bool, optional
-            If True, print detection results and coordinates. Default is True.
-
-        Notes
-        -----
-        If no checker is detected, :attr:`checker_roi` and
-        :attr:`checker_coords` are set to ``None`` and a ``UserWarning`` is
-        issued. This does not raise an exception so the pipeline can continue.
-        """
-        if self._record_analysis_parameters_saved:
-            self._parameters.record_locule_mask(locals())
-
-        result = _detect_color_checker(
-            self._img_copy if self._img_copy is not None else self.workspace.img,
-            plot=plot,
-            plot_size=plot_size,
-            verbose=verbose)
-
-        # If not checker, continue with a fast exit
-        if result is None:
-            self.workspace.checker_coords = None
-            self._color_charts = None
-            return None
-
-        self.workspace.checker_coords, self._color_charts, checker_img = result
-
-        return None
 
     ##########################################################################################
     #                                     BATCH ANALYSIS

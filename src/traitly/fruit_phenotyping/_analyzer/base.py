@@ -18,13 +18,14 @@ import numpy as np
 from traitly.fruit_phenotyping.analysis_parameters import FruitAnalyzerParameters
 from traitly.fruit_phenotyping.segmentation.mask import create_mask, find_fruits
 from traitly.utils.basic_functions import detect_img_name, load_img
-
+from traitly.utils import _save_parameters
 from traitly.utils.validation import (
     _validate_color_image,
     _validate_img_suffix,
     _validate_path_exists,
 )
 
+from .references import resolve_label, resolve_scale, resolve_color_checker
 from .helpers import _fill_box, draw_detections
 from .workspace import AnalysisWorkspace
 
@@ -46,6 +47,11 @@ class _BaseFruitAnalyzer:
         self._parameters = FruitAnalyzerParameters()
         self._record_analysis_parameters_saved = True
         self._annotate = True
+
+        self.px_per_cm = None
+        self.label_text = None
+        self._img_copy = None
+        self._color_charts = None
 
     ##########################################################################################
     ## Load and display an image
@@ -345,3 +351,87 @@ class _BaseFruitAnalyzer:
             plt.axis("off")
             plt.title(f"Fruits: {n_fruits}", fontsize=fontsize)
             plt.show()
+
+    def find_label(
+        self,
+        detect_text=False,
+        language_label=["es", "en"],
+        skip_qr=False,
+        gpu=False,
+        verbose=True,
+    ) -> None:
+        """Detect the label ROI and optionally extract its text."""
+
+        if self.workspace.img is None:
+            raise ValueError("No image loaded. Run load_image() first.")
+
+        if self._record_analysis_parameters_saved:
+            self._parameters.record_label(locals())
+
+        self.label_text = resolve_label(
+            workspace=self.workspace,
+            detect_text=detect_text,
+            languages=language_label,
+            gpu=gpu,
+            skip_qr=skip_qr,
+            known_text=self.label_text,
+            verbose=verbose)
+
+    def calibration(
+        self,
+        plot=False,
+        plot_size=(5, 5),
+        font_size=3,
+        confidence=0.6,
+        verbose=True,
+        width_cm=None,
+        length_cm=None,
+        diameter_cm=None,
+        skip_yolo=False,
+        px_per_cm=None,
+    ) -> None:
+        """Calculate the pixel-to-centimeter scale."""
+
+        if self.workspace.img is None:
+            raise ValueError(
+                "No image loaded. Run load_image() first.")
+
+        if self._record_analysis_parameters_saved:
+            self._parameters.record_calibration(locals())
+
+        self.px_per_cm, self._img_copy = resolve_scale(
+            workspace=self.workspace,
+            width_cm=width_cm,
+            length_cm=length_cm,
+            diameter_cm=diameter_cm,
+            fixed_px_per_cm=px_per_cm,
+            skip_yolo=skip_yolo,
+            confidence=confidence,
+            font_size=font_size,
+            verbose=verbose,
+            plot=plot,
+            plot_size=plot_size)
+
+    def detect_color_checker(
+        self,
+        plot: bool = False,
+        plot_size: Tuple[int, int] = (5, 5),
+        verbose: bool = True) -> None:
+        """Detect a color checker reference in the image."""
+
+        if self._record_analysis_parameters_saved:
+            self._parameters.record_color_checker()
+
+        self._color_charts = resolve_color_checker(
+            workspace=self.workspace,
+            annotated_img=self._img_copy,
+            plot=plot,
+            plot_size=plot_size,
+            verbose=verbose)
+
+    def save_parameters(self, output_path=None):
+        """Save the recorded analysis parameters."""
+        _save_parameters(
+            self.input_path,
+            self._parameters,
+            output_path)
