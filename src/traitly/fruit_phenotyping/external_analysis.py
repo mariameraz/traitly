@@ -7,6 +7,7 @@ External fruit analysis pipeline for traitly.
 import copy
 import os
 import time
+import pandas as pd
 from datetime import datetime
 from typing import Dict, List, Optional, Tuple
 #import logging
@@ -15,20 +16,22 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 
 # Internal
-from traitly.fruit_phenotyping.internal_analysis import FruitInternalAnalyzer
-from traitly.fruit_phenotyping._analyzer.segmentation import print_detection_summary
-from traitly.utils.batch import (
+from .internal_analysis import FruitInternalAnalyzer
+from ._analyzer.segmentation import print_detection_summary
+from ..utils.batch import (
     _setup_batch,
     _print_batch_header,
     _run_fruit_batch_loop,
     _save_fruit_batch_results,
-    _config_from_json,
-)
+    _config_from_json)
 
-from traitly.fruit_phenotyping._analyzer.analysis import (
+from ._analyzer.analysis import (
     validate_analysis_inputs,
     run_morphology_analysis,
     run_color_analysis, run_single_fruit_masks)
+
+from ._analyzer.pipeline import run_image_pipeline
+
 #############
 # Get logs  #
 #############
@@ -506,6 +509,26 @@ class FruitExternalAnalyzer(FruitInternalAnalyzer):
 
         if display_table:
             return self.results.color_results
+
+    def process_single_file(
+        self,
+        config: Optional[Dict] = None,
+        json_path: Optional[str] = None,
+        analyze_morphology: bool = True,
+        analyze_color: bool = True,
+        save_image: bool = False,
+        output_path: Optional[str] = None
+    ) -> Tuple[Optional[pd.DataFrame], Optional[pd.DataFrame], Optional[Dict], int, Optional[np.ndarray]]:
+        """Run the external analysis pipeline for a single image."""
+
+        return run_image_pipeline(
+            analyzer=self,
+            config=config,
+            include_internal_steps=False, # <- Keep this always False to obtain only fruit metrics
+            analyze_morphology=analyze_morphology,
+            analyze_color=analyze_color,
+            save_image=save_image,
+            output_path=output_path)
 
     ##########################################################################################
     # Config sanitizer, strips all internal-only keys before calling the parent pipeline

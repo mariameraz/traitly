@@ -23,7 +23,6 @@ from .segmentation.mask import (
     generate_l_channel_histogram,
     generate_scatter_plot,
     interactive_mask_editor)
-from ..utils.manage_params import _get_params, _clean_params
 from ..utils.batch import (
     _setup_batch,
     _print_batch_header,
@@ -33,6 +32,7 @@ from ..utils.batch import (
 from ._analyzer.analysis import (
     validate_analysis_inputs, run_morphology_analysis, run_color_analysis, run_single_fruit_masks)
 from ._analyzer.segmentation import validate_locule_mask_inputs, build_locule_mask
+from ._analyzer.pipeline import run_image_pipeline
 ##########################################################################################
 # Ignore warnings from torch
 ##########################################################################################
@@ -761,8 +761,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         analyze_morphology: bool = True,
         analyze_color: bool = True,
         save_image: bool = False,
-        output_path: Optional[str] = None,
-    ) -> Tuple[
+        output_path: Optional[str] = None) -> Tuple[
         Optional[pd.DataFrame],
         Optional[pd.DataFrame],
         Optional[Dict],
@@ -771,14 +770,6 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
     ]:
         """
         Run the full analysis pipeline on the already-loaded image.
-
-        Executes pipeline steps in order: :meth:`setup_measurements`,
-        :meth:`generate_fruit_mask`, optionally :meth:`enhance_locule_contrast`
-        and :meth:`generate_locule_mask`, :meth:`detect_fruits`, and
-        optionally :meth:`analyze_morphology` and :meth:`analyze_color`.
-        Configuration is resolved from ``json_path`` first, then ``config``,
-        then defaults. Each step is wrapped in a try/except so partial
-        failures are captured in ``error_dict`` without raising.
 
         Parameters
         ----------
@@ -813,143 +804,14 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             - ``n_fruits`` – number of fruits detected (0 on failure).
             - ``annotated_img`` – annotated BGR image or ``None``.
         """
-
-        config = config or {}
-
-        error_dict = None
-        n_fruits = 0
-        df_morph = None
-        df_color = None
-        annotated_img = None
-
-        # Run every step and cath errors (if any)
-        try:
-            # Load image (reload only if there is a saved crop, or nothing is loaded yet)
-            li = _get_params(config, "load_image_params")
-            if li or self.workspace.img is None:
-                try:
-                    self.load_image(plot=False, **_clean_params(li))
-                except Exception as e:
-                    raise RuntimeError(f"[load_image] {e}")
-
-            # Find label (optional: only if it was run when the parameters were saved)
-            fl = _get_params(config, "find_label_params")
-            if fl:
-                try:
-                    self.find_label(
-                        verbose=False, **_clean_params(fl)
-                    )
-                except Exception as e:
-                    raise RuntimeError(f"[find_label] {e}")
-
-            # Calibrate scale (optional: only if it was run when the parameters were saved)
-            cal = _get_params(config, "calibration_params")
-            if cal:
-                try:
-                    self.calibration(
-                        verbose=False, **_clean_params(cal)
-                    )
-                except Exception as e:
-                    raise RuntimeError(f"[calibration] {e}")
-
-
-            elc = _get_params(config, "detect_color_checker_params")
-            if elc:
-                try:
-                    self.detect_color_checker(plot=False, verbose=False)
-                except Exception as e:
-                    raise RuntimeError(f"[detect_color_checker] {e}")
-
-            # generate_fruit_mask
-            try:
-                self.generate_fruit_mask(
-                    plot=False, **_clean_params(_get_params(config, "generate_fruit_mask_params"))
-                )
-            except Exception as e:
-                raise RuntimeError(f"[generate_fruit_mask] {e}")
-
-
-            # enhance_locule_contrast (optional)
-            elc = _get_params(config, "enhance_locule_contrast_params")
-            if elc:
-                try:
-                    self.enhance_locule_contrast(plot=False, **_clean_params(elc))
-                except Exception as e:
-                    raise RuntimeError(f"[enhance_locule_contrast] {e}")
-
-                # generate_locule_mask (only if enhance was run)
-                glm = _get_params(config, "generate_locule_mask_params")
-                if glm:
-                    try:
-                        self.generate_locule_mask(plot=False, **_clean_params(glm))
-                    except Exception as e:
-                        raise RuntimeError(f"[generate_locule_mask] {e}")
-
-            # detect_fruits
-            try:
-                self.detect_fruits(
-                    verbose=False, **_clean_params(_get_params(config, "detect_fruits_params"))
-                )
-            except Exception as e:
-                raise RuntimeError(f"[detect_fruits] {e}")
-
-            if not self.workspace.fruit_locule_map:
-                raise RuntimeError(
-                    "[detect_fruits] {No valid fruits detected in image}"
-                )
-
-            n_fruits = len(self.workspace.fruit_locule_map)
-
-            # analyze_morphology
-            if analyze_morphology:
-                try:
-                    self.analyze_morphology(
-                        plot=False,
-                        display_table=False,
-                        **_clean_params(_get_params(config, "analyze_morphology_params")),
-                    )
-                    if self.results and self.results.morphology_results is not None:
-                        df_morph = (
-                            self.results.morphology_results
-                            if isinstance(self.results.morphology_results, pd.DataFrame)
-                            else pd.DataFrame(self.results.morphology_results)
-                        )
-                except Exception as e:
-                    raise RuntimeError(f"[analyze_morphology] {e}")
-
-            # analyze_color
-            if analyze_color:
-                try:
-                    self.analyze_color(
-                        display_table=False, **_clean_params(_get_params(config, "analyze_color_params"))
-                    )
-                    if self.results and self.results.color_results is not None:
-                        df_color = (
-                            self.results.color_results
-                            if isinstance(self.results.color_results, pd.DataFrame)
-                            else pd.DataFrame(self.results.color_results)
-                        )
-                except Exception as e:
-                    raise RuntimeError(f"[analyze_color] {e}")
-
-            # Get annotated image
-            if self.results is not None:
-                if analyze_morphology:
-                    annotated_img = self.results.morphology_image
-                else:
-                    annotated_img = self.results.color_image
-
-            # Save image if requested
-            if save_image and self.results is not None:
-                self.results.save_img(
-                    output_path=output_path,
-                    verbose=False,
-                )
-
-        except Exception as e:
-            error_dict = {"filename": os.path.basename(self.input_path), "status": str(e)}
-
-        return df_morph, df_color, error_dict, n_fruits, annotated_img
+        return run_image_pipeline(
+            analyzer=self,
+            config=config,
+            include_internal_steps=True,
+            analyze_morphology=analyze_morphology,
+            analyze_color=analyze_color,
+            save_image=save_image,
+            output_path=output_path)
 
     ##########################################################################################
     # Process all images in a folder
