@@ -15,18 +15,14 @@ import numpy as np
 # ============================================================================
 # INTERNAL IMPORTS
 # ============================================================================
+from .segmentation import build_fruit_mask
 from traitly.fruit_phenotyping.analysis_parameters import FruitAnalyzerParameters
-from traitly.fruit_phenotyping.segmentation.mask import create_mask, find_fruits
+from traitly.fruit_phenotyping.segmentation.mask import find_fruits
 from traitly.utils.basic_functions import detect_img_name, load_img
 from traitly.utils import _save_parameters
-from traitly.utils.validation import (
-    _validate_color_image,
-    _validate_img_suffix,
-    _validate_path_exists,
-)
-
+from traitly.utils.validation import _validate_color_image, _validate_img_suffix, _validate_path_exists
+from .helpers import draw_detections
 from .references import resolve_label, resolve_scale, resolve_color_checker
-from .helpers import _fill_box, draw_detections
 from .workspace import AnalysisWorkspace
 
 
@@ -155,22 +151,24 @@ class _BaseFruitAnalyzer:
         ValueError
             If no image has been loaded.
         """
+        # Validate image
         if self.workspace.img is None:
-            raise ValueError("No image loaded. Run load_image() first.")
+            raise ValueError(
+                "No image loaded. Run load_image() first."
+            )
 
+        # Record analysis parameters
         if self._record_analysis_parameters_saved:
             self._parameters.record_fruit_mask(locals())
 
-        if stamp:
-            img = 255 - self.workspace.img[..., ::-1]
-        else:
-            img = cv2.cvtColor(self.workspace.img[..., ::-1], cv2.COLOR_RGB2HSV)
-
-        # Base mask
-        mask = create_mask(
-            img_hsv=img,
+        # Generate fruit mask
+        self.workspace.mask_fruit = build_fruit_mask(
+            workspace=self.workspace,
+            stamp=stamp,
+            remove_roi=remove_roi,
+            roi_expansion=roi_expansion,
+            erosion_px=erosion_px,
             n_iteration=n_iteration,
-            plot=False,
             plot_size=plot_size,
             kernel_blur=kernel_blur,
             kernel_open=kernel_open,
@@ -186,38 +184,10 @@ class _BaseFruitAnalyzer:
             invert=invert,
         )
 
-        # Remove label, size reference and color checker from the mask
-        if remove_roi:
-            mask_rois = np.zeros_like(mask)
-
-            for box in self.workspace.label_roi or []:
-                _fill_box(mask_rois, box["x"], box["y"], box["width"], box["height"])
-
-            for contour in self.workspace.ref_roi or []:
-                x, y, w, h = cv2.boundingRect(contour)
-                _fill_box(mask_rois, x, y, w, h, roi_expansion)
-
-            if self.workspace.checker_coords is not None:
-                c = self.workspace.checker_coords
-                _fill_box(
-                    mask_rois,
-                    c["x1"], c["y1"], c["x2"] - c["x1"], c["y2"] - c["y1"],
-                    roi_expansion)
-
-            mask = cv2.bitwise_and(mask, cv2.bitwise_not(mask_rois))
-
-        # Optional: apply erosion)
-        if erosion_px > 0:
-            kernel = cv2.getStructuringElement(
-                cv2.MORPH_ELLIPSE, (erosion_px * 2 + 1, erosion_px * 2 + 1)
-            )
-            mask = cv2.erode(mask, kernel, iterations=1)
-
-        self.workspace.mask_fruit = mask
-
+        # Display mask
         if plot:
             plt.figure(figsize=plot_size)
-            plt.imshow(mask, cmap="gray")
+            plt.imshow(self.workspace.mask_fruit, cmap="gray")
             plt.axis("off")
             plt.show()
 
