@@ -189,7 +189,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         if self.workspace.img is None:
             raise ValueError("No image loaded. Run load_image() first.")
 
-        if self._is_metadata_saved:
+        if self._record_analysis_parameters_saved:
             self._parameters.record_label(locals())
 
         label = detect_label_info(
@@ -209,7 +209,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         if self.workspace.img is None:
             raise ValueError("No image loaded. Run load_image() first.")
 
-        if self._is_metadata_saved:
+        if self._record_analysis_parameters_saved:
             self._parameters.record_calibration(locals())
 
         scale = calibrate_scale(
@@ -517,7 +517,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             Default is 12.
         """
 
-        if self._is_metadata_saved:
+        if self._record_analysis_parameters_saved:
             self._parameters.record_locule_contrast(locals())
 
         self.l_transformed = apply_contrast(
@@ -600,7 +600,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
                 "(use contrast_method = 'none' if no transformation is requiered)"
             )
 
-        if self._is_metadata_saved:
+        if self._record_analysis_parameters_saved:
             self._parameters.record_locule_mask(locals())
 
         if otsu_offset is not None:
@@ -916,7 +916,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         if saved_color_image is not None:
             self.results.color_image = saved_color_image
 
-        if self._is_metadata_saved:
+        if self._record_analysis_parameters_saved:
             self._parameters.record_morphology(locals(), dilation_factor=self.workspace.dilation_factor)
 
         self.results.morphology_results = pd.DataFrame(self.results.morphology_results)
@@ -1055,7 +1055,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         if dilation_factor is not None:
             self.workspace.dilation_factor = dilation_factor
 
-        if self._is_metadata_saved:
+        if self._record_analysis_parameters_saved:
             self._parameters.record_color(locals(), dilation_factor=self.workspace.dilation_factor)
 
         # Initialize results when no previous analysis is available
@@ -1185,7 +1185,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         :attr:`checker_coords` are set to ``None`` and a ``UserWarning`` is
         issued. This does not raise an exception so the pipeline can continue.
         """
-        if self._is_metadata_saved:
+        if self._record_analysis_parameters_saved:
             self._parameters.record_locule_mask(locals())
 
         result = _detect_color_checker(

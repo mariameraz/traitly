@@ -44,7 +44,7 @@ class _BaseFruitAnalyzer:
 
         self.workspace = AnalysisWorkspace()
         self._parameters = FruitAnalyzerParameters()
-        self._is_metadata_saved = True
+        self._record_analysis_parameters_saved = True
         self._annotate = True
 
     ##########################################################################################
@@ -88,7 +88,7 @@ class _BaseFruitAnalyzer:
 
         _validate_img_suffix(Path(self.input_path))
 
-        if self._is_metadata_saved:
+        if self._record_analysis_parameters_saved:
             self._parameters.input_params = {"input_path": self.input_path}
 
         img = load_img(
@@ -108,7 +108,7 @@ class _BaseFruitAnalyzer:
         self.workspace.img_hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
         self.workspace.img_name = detect_img_name(self.input_path)
 
-        # Keep input_path param record out of if_._is_metadata_saved condition,
+        # Keep input_path param record out of if_._record_analysis_parameters_saved condition,
         # we always need this info available for session report in batch mode
         self._parameters.record_input(self.input_path)
 
@@ -152,7 +152,7 @@ class _BaseFruitAnalyzer:
         if self.workspace.img is None:
             raise ValueError("No image loaded. Run load_image() first.")
 
-        if self._is_metadata_saved:
+        if self._record_analysis_parameters_saved:
             self._parameters.record_fruit_mask(locals())
 
         if stamp:
@@ -286,7 +286,7 @@ class _BaseFruitAnalyzer:
         if self.workspace.mask_fruit is None:
             raise ValueError("No mask available. Run generate_fruit_mask() first.")
 
-        if self._is_metadata_saved:
+        if self._record_analysis_parameters_saved:
             self._parameters.record_detect_fruits(locals())
 
         self.workspace.contours, self.workspace.fruit_locule_map = find_fruits(
