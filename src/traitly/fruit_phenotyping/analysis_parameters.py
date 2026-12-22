@@ -1,5 +1,5 @@
 # traitly/fruit_phenotyping/analysis_parameters.py
-from typing import Dict, Any
+from typing import Dict, Any, Optional
 from dataclasses import dataclass, field
 
 from traitly.utils.session_report import AnalysisParameters
@@ -30,3 +30,127 @@ class FruitAnalyzerParameters(AnalysisParameters):
             "ANALYZE_MORPHOLOGY": self.analyze_morphology_params,
             "ANALYZE_COLOR": self.analyze_color_params,
         }
+
+    def record_morphology(
+        self,
+        params: Dict[str, Any],
+        *,
+        dilation_factor: Optional[float]) -> None:
+        """Record morphological analysis parameters."""
+
+        keys = (
+            "contour_mode",
+            "epsilon",
+            "min_locule_area",
+            "max_locule_area",
+            "num_rays",
+            "font_size",
+            "font_thickness",
+            "font_color",
+            "label_position",
+            "label_color",
+            "pericarp_int_color",
+            "pericarp_int_thickness",
+            "locule_color",
+            "locule_thickness",
+            "pericarp_ext_thickness",
+            "pericarp_ext_color",
+            "centroid_fruit_color",
+            "centroid_fruit_thickness",
+            "centroid_locule_color",
+            "centroid_locule_thickness",
+            "analyze_internal")
+
+        metadata = {key: params[key] for key in keys}
+
+        if metadata["contour_mode"] != "approx":
+            metadata["epsilon"] = None
+
+        metadata["dilation_factor"] = dilation_factor
+
+        self.analyze_morphology_params = metadata
+
+    def record_color(
+        self,
+        params: Dict[str, Any],
+        *,
+        dilation_factor: Optional[float]) -> None:
+        """Record color analysis parameters."""
+
+        keys = (
+            "stat",
+            "tissue",
+            "color_space",
+            "font_size",
+            "font_thickness",
+            "pericarp_ext_color",
+            "pericarp_ext_thickness",
+            "pericarp_int_color",
+            "pericarp_int_thickness",
+            "locule_thickness",
+            "locule_color",
+            "label_position",
+            "font_color",
+            "label_color",
+            "label_opacity",
+            "get_color_histogram",
+            "dark_thresh")
+
+        metadata = {key: params[key] for key in keys}
+        metadata["dilation_factor"] = dilation_factor
+
+        self.analyze_color_params = metadata
+
+    def record_label(self, params: Dict[str, Any]) -> None:
+        """Record label detection parameters."""
+        keys = ("detect_text", "language_label", "skip_qr", "gpu")
+
+        self.find_label_params.update({key: params[key] for key in keys})
+
+    def record_calibration(self, params: Dict[str, Any]) -> None:
+        """Record spatial calibration parameters."""
+        keys = (
+            "width_cm",
+            "length_cm",
+            "diameter_cm",
+            "skip_yolo",
+            "confidence",
+            "font_size",
+            "px_per_cm")
+
+        self.calibration_params.update({key: params[key] for key in keys})
+
+    def record_locule_contrast(self, params: Dict[str, Any],) -> None:
+        """Record locule contrast enhancement parameters."""
+        contrast_method = params["contrast_method"]
+        clip_limit = params["clip_limit"]
+
+        self.enhance_locule_contrast_params = {
+            "contrast_method": contrast_method,
+            "gamma": (params["gamma"] if contrast_method == "gamma" else None),
+            "gain": (params["gain"] if contrast_method == "sigmoid" else None),
+            "cutoff": (params["cutoff"] if contrast_method == "sigmoid" else None),
+            "c": (params["c"] if contrast_method == "exponential" else None),
+            "kernel_blur": params["kernel_blur"],
+            "clip_limit": clip_limit,
+            "tile_grid_size": (params["tile_grid_size"] if clip_limit else None),
+        }
+
+    def record_locule_mask(self, params: Dict[str, Any]) -> None:
+        """Record locule segmentation parameters."""
+        keys = (
+            "thresh_min",
+            "min_fruit_area",
+            "min_locule_area",
+            "kernel_close",
+            "kernel_open",
+            "kernel_blur",
+            "erosion_px",
+            "otsu_offset",
+            "invert_locule")
+
+        self.generate_locule_mask_params = {key: params[key] for key in keys}
+
+    def record_color_checker(self) -> None:
+        """Record color checker detection."""
+        self.detect_color_checker_params = {"detect_color_checker": True}

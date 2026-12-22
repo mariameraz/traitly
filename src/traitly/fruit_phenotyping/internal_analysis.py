@@ -190,10 +190,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             raise ValueError("No image loaded. Run load_image() first.")
 
         if self._is_metadata_saved:
-            self._parameters.find_label_params.update({
-                "detect_text": detect_text, "language_label": language_label,
-                "skip_qr": skip_qr, "gpu": gpu,
-            })
+            self._parameters.record_label(locals())
 
         label = detect_label_info(
             self.workspace.img, detect_text=detect_text, languages=language_label,
@@ -213,12 +210,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             raise ValueError("No image loaded. Run load_image() first.")
 
         if self._is_metadata_saved:
-            self._parameters.calibration_params.update({
-                "width_cm": width_cm, "length_cm": length_cm,
-                "diameter_cm": diameter_cm, "skip_yolo": skip_yolo,
-                "confidence": confidence, "font_size": font_size,
-                "px_per_cm": px_per_cm,
-            })
+            self._parameters.record_calibration(locals())
 
         scale = calibrate_scale(
             self.workspace.img, width_cm=width_cm, length_cm=length_cm,
@@ -302,21 +294,6 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         """
         if self.workspace.img is None:
             raise ValueError("No image loaded. Run load_img() first.")
-        metadata = self._is_metadata_saved
-
-        # if metadata:
-        #     self._parameters.setup_measurements_params = {
-        #         "width_cm": width_cm,
-        #         "length_cm": length_cm,
-        #         "diameter_cm": diameter_cm,
-        #         "skip_yolo": skip_yolo,
-        #         "skip_qr": skip_qr,
-        #         "detect_label": detect_label,
-        #         "language_label": language_label,
-        #         "confidence": confidence,
-        #         "gpu": gpu,
-        #         "font_size": font_size,
-        #     }
 
         # 1) label
         label = detect_label_info(
@@ -539,19 +516,9 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             CLAHE tile grid size. Used only when ``clip_limit`` is set.
             Default is 12.
         """
-        metadata = self._is_metadata_saved
 
-        if metadata:
-            self._parameters.enhance_locule_contrast_params = {
-                "contrast_method": contrast_method,
-                "gamma": gamma if contrast_method == "gamma" else None,
-                "gain": gain if contrast_method == "sigmoid" else None,
-                "cutoff": cutoff if contrast_method == "sigmoid" else None,
-                "c": c if contrast_method == "exponential" else None,
-                "kernel_blur": kernel_blur,
-                "clip_limit": clip_limit,
-                "tile_grid_size": tile_grid_size if clip_limit else None,
-            }
+        if self._is_metadata_saved:
+            self._parameters.record_locule_contrast(locals())
 
         self.l_transformed = apply_contrast(
             img=self.workspace.img,
@@ -633,19 +600,8 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
                 "(use contrast_method = 'none' if no transformation is requiered)"
             )
 
-        metadata = self._is_metadata_saved
-        if metadata:
-            self._parameters.generate_locule_mask_params = {
-                "thresh_min": thresh_min,
-                "min_fruit_area": min_fruit_area,
-                "min_locule_area": min_locule_area,
-                "kernel_close": kernel_close,
-                "kernel_open": kernel_open,
-                "kernel_blur": kernel_blur,
-                "erosion_px": erosion_px,
-                "otsu_offset": otsu_offset,
-                "invert_locule": invert_locule,
-            }
+        if self._is_metadata_saved:
+            self._parameters.record_locule_mask(locals())
 
         if otsu_offset is not None:
             use_otsu = True
@@ -960,32 +916,8 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         if saved_color_image is not None:
             self.results.color_image = saved_color_image
 
-        metadata = self._is_metadata_saved
-        if metadata:
-            self._parameters.analyze_morphology_params = {
-                "contour_mode": contour_mode,
-                "epsilon": epsilon if contour_mode == "approx" else None,
-                "min_locule_area": min_locule_area,
-                "max_locule_area": max_locule_area,
-                "num_rays": num_rays,
-                "font_size": font_size,
-                "font_thickness": font_thickness,
-                "font_color": font_color,
-                "label_position": label_position,
-                "label_color": label_color,
-                "pericarp_int_color": pericarp_int_color,
-                "pericarp_int_thickness": pericarp_int_thickness,
-                "locule_color": locule_color,
-                "locule_thickness": locule_thickness,
-                "pericarp_ext_thickness": pericarp_ext_thickness,
-                "pericarp_ext_color": pericarp_ext_color,
-                "centroid_fruit_color": centroid_fruit_color,
-                "centroid_fruit_thickness": centroid_fruit_thickness,
-                "centroid_locule_color": centroid_locule_color,
-                "centroid_locule_thickness": centroid_locule_thickness,
-                "analyze_internal": analyze_internal,
-                "dilation_factor": self.workspace.dilation_factor,
-            }
+        if self._is_metadata_saved:
+            self._parameters.record_morphology(locals(), dilation_factor=self.workspace.dilation_factor)
 
         self.results.morphology_results = pd.DataFrame(self.results.morphology_results)
 
@@ -1123,28 +1055,8 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         if dilation_factor is not None:
             self.workspace.dilation_factor = dilation_factor
 
-        metadata = self._is_metadata_saved
-        if metadata:
-            self._parameters.analyze_color_params = {
-                "stat": stat,
-                "tissue": tissue,
-                "color_space": color_space,
-                "font_size": font_size,
-                "font_thickness": font_thickness,
-                "pericarp_ext_color": pericarp_ext_color,
-                "pericarp_ext_thickness": pericarp_ext_thickness,
-                "pericarp_int_color": pericarp_int_color,
-                "pericarp_int_thickness": pericarp_int_thickness,
-                "locule_thickness": locule_thickness,
-                "locule_color": locule_color,
-                "label_position": label_position,
-                "font_color": font_color,
-                "label_color": label_color,
-                "label_opacity": label_opacity,
-                "get_color_histogram": get_color_histogram,
-                "dilation_factor": self.workspace.dilation_factor,
-                "dark_thresh": dark_thresh,
-            }
+        if self._is_metadata_saved:
+            self._parameters.record_color(locals(), dilation_factor=self.workspace.dilation_factor)
 
         # Initialize results when no previous analysis is available
         if self.results is None:
@@ -1273,18 +1185,14 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         :attr:`checker_coords` are set to ``None`` and a ``UserWarning`` is
         issued. This does not raise an exception so the pipeline can continue.
         """
-        metadata = self._is_metadata_saved
-        if metadata:
-            self._parameters.detect_color_checker_params = {
-                "detect_color_checker": True
-            }
+        if self._is_metadata_saved:
+            self._parameters.record_locule_mask(locals())
 
         result = _detect_color_checker(
             self._img_copy if self._img_copy is not None else self.workspace.img,
             plot=plot,
             plot_size=plot_size,
-            verbose=verbose,
-        )
+            verbose=verbose)
 
         # If not checker, continue with a fast exit
         if result is None:
