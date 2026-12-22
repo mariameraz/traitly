@@ -12,6 +12,7 @@ from ..morphology.analysis import analyze_fruits_morphology
 from ..color_analysis import analyze_all_fruits_color, get_fruit_color_histograms
 from ..visualization.config import VisualizationConfig
 from ..visualization.annotations import annotate_all_fruits
+from ..color_analysis import get_single_fruit_masks
 
 def validate_analysis_inputs(
     workspace: AnalysisWorkspace) -> None:
@@ -166,3 +167,35 @@ def run_color_analysis(
             plt.show()
 
     return results
+
+def run_single_fruit_masks(
+    workspace,
+    *,
+    fruit_id=None,
+    plot_size=(7, 5),
+    overlay=False,
+    overlay_legend=False,
+    margin=5,
+    only_fruit=False,
+    dilation_factor=None):
+    """Generate and visualize tissue masks for a selected fruit."""
+
+    validate_analysis_inputs(workspace)
+
+    if dilation_factor is not None:
+        workspace.dilation_factor = dilation_factor
+
+    return get_single_fruit_masks(
+        img=workspace.img,
+        mask=workspace.active_mask,
+        contours=workspace.contours,
+        fruit_locule_map=workspace.fruit_locule_map,
+        fruit_id=fruit_id,
+        plot_size=plot_size,
+        overlay=overlay,
+        margin=margin,
+        renumber=True,
+        overlay_legend=overlay_legend,
+        plot=True,
+        only_fruit=only_fruit,
+        dilation_factor=workspace.dilation_factor)

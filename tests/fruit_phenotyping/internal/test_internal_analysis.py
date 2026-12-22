@@ -28,7 +28,7 @@ import traitly.fruit_phenotyping._analyzer.base as base_mod
 import traitly.fruit_phenotyping.visualization.detections as detections
 from traitly.fruit_phenotyping._analyzer.label import LabelInfo
 from traitly.fruit_phenotyping._analyzer.scale import ScaleInfo
-
+import traitly.fruit_phenotyping._analyzer.analysis as analysis_mod
 ##########################################################################
 # Valid cranberry image
 ##########################################################################
@@ -409,40 +409,31 @@ class TestSetupMeasurementsPlotOrientation:
         c.workspace.img = np.zeros((10, 40, 3), dtype=np.uint8)  # width > heigth -> landscape
 
         def fake_calibrate(img, **kw):
-            return ScaleInfo(px_per_cm=None,
-                ref_roi=[np.array([[0, 0]]), np.array([[1, 1]])],
+            return ScaleInfo(px_per_cm=None, ref_roi=[np.array([[0, 0]]), np.array([[1, 1]])],
                 annotated_img=img.copy())
 
         monkeypatch.setattr(internal_analysis_mod, "calibrate_scale", fake_calibrate)
 
         figsizes = []
-        monkeypatch.setattr(
-            internal_analysis_mod.plt,
-            "figure",
-            lambda figsize=None: figsizes.append(figsize),
-        )
+        monkeypatch.setattr(internal_analysis_mod.plt, "figure",
+            lambda figsize=None: figsizes.append(figsize))
 
         c.setup_measurements(plot=True, plot_size=(5, 5), verbose=False)
 
-        assert figsizes[0] == (5, 5)  # else-branch: figsize=(plot_size[0], plot_size[1])
+        assert figsizes[0] == (5, 5) # else-branch: figsize=(plot_size[0], plot_size[1])
 
     def test_portrait_image_uses_multi_row_single_col(self, monkeypatch, tmp_path):
         c = self._prep_common(monkeypatch, tmp_path)
         c.workspace.img = np.zeros((40, 10, 3), dtype=np.uint8)  # portrait
 
         def fake_calibrate(img, **kw):
-            return ScaleInfo(
-                px_per_cm=None,
-                ref_roi=[np.array([[0, 0]]), np.array([[1, 1]])],
-                annotated_img=img.copy(),
-            )
+            return ScaleInfo(px_per_cm=None, ref_roi=[np.array([[0, 0]]), np.array([[1, 1]])],
+                annotated_img=img.copy())
         monkeypatch.setattr(internal_analysis_mod, "calibrate_scale", fake_calibrate)
 
         figsizes = []
         monkeypatch.setattr(
-            internal_analysis_mod.plt, "figure",
-            lambda figsize=None: figsizes.append(figsize),
-        )
+            internal_analysis_mod.plt, "figure", lambda figsize=None: figsizes.append(figsize))
 
         c.setup_measurements(plot=True, plot_size=(5, 5), verbose=False)
 
@@ -453,7 +444,6 @@ class TestDetectFruitsBranches:
     def _prep(self, monkeypatch, tmp_path, fruit_map):
         c = _make_analyzer(monkeypatch, tmp_path)
         c.workspace.mask_fruit = np.ones((10, 10), dtype=np.uint8)
-
         monkeypatch.setattr(base_mod, "find_fruits", lambda mask, **kwargs: (["contour1"], fruit_map))
         monkeypatch.setattr(detections, "draw_detections", lambda img_rgb, *args, **kwargs: img_rgb)
         monkeypatch.setattr(internal_analysis_mod.plt, "figure", lambda *a, **k: None)
@@ -466,15 +456,12 @@ class TestDetectFruitsBranches:
     def test_uses_mask_locules_when_available(self, monkeypatch, tmp_path):
         c = self._prep(monkeypatch, tmp_path, {1: [1]})
         c.workspace.mask_locules = np.full((10, 10), 7, dtype=np.uint8)
-
         used_masks = []
 
         def fake_find_fruits(mask, **kwargs):
             used_masks.append(mask)
             return ["contour1"], {1: [1]}
-
         monkeypatch.setattr(base_mod, "find_fruits", fake_find_fruits)
-
         c.detect_fruits(verbose=False, plot=False)
 
         assert used_masks[0] is c.workspace.mask_locules
@@ -482,7 +469,6 @@ class TestDetectFruitsBranches:
     def test_uses_mask_fruit_when_locules_none(self, monkeypatch, tmp_path):
         c = self._prep(monkeypatch, tmp_path, {1: [1]})
         c.workspace.mask_locules = None
-
         used_masks = []
 
         def fake_find_fruits(mask, **kwargs):
@@ -498,7 +484,6 @@ class TestDetectFruitsBranches:
     def test_plot_true_updates_dilation_factor(self, monkeypatch, tmp_path):
         c = self._prep(monkeypatch, tmp_path, {0: []})
         c.workspace.dilation_factor = None
-
         c.detect_fruits(verbose=False, plot=True, dilation_factor=2.5)
 
         assert c.workspace.dilation_factor == 2.5
@@ -506,7 +491,6 @@ class TestDetectFruitsBranches:
     def test_plot_true_dilation_factor_none_keeps_previous_value(self, monkeypatch, tmp_path):
         c = self._prep(monkeypatch, tmp_path, {0: []})
         c.workspace.dilation_factor = 1.0
-
         c.detect_fruits(verbose=False, plot=True, dilation_factor=None)
 
         assert c.workspace.dilation_factor == 1.0
@@ -517,7 +501,7 @@ class TestGenerateSingleFruitMasksValidation:
         c.workspace.mask_fruit = np.ones((10, 10), dtype=np.uint8)
         c.workspace.contours = ["contour1"]
         c.workspace.fruit_locule_map = {1: [1]}
-        monkeypatch.setattr(internal_analysis_mod, "get_single_fruit_masks", lambda **kwargs: None)
+        monkeypatch.setattr(analysis_mod, "get_single_fruit_masks", lambda **kwargs: None)
         return c
 
     def test_raises_when_mask_fruit_is_none(self, monkeypatch, tmp_path):
@@ -553,8 +537,7 @@ class TestGenerateSingleFruitMasksValidation:
         def fake_get_single_fruit_masks(**kwargs):
             used_masks.append(kwargs["mask"])
 
-        monkeypatch.setattr(internal_analysis_mod, "get_single_fruit_masks", fake_get_single_fruit_masks)
-
+        monkeypatch.setattr(analysis_mod, "get_single_fruit_masks", fake_get_single_fruit_masks)
         c.generate_single_fruit_masks()
 
         assert used_masks[0] is c.workspace.mask_locules
@@ -568,8 +551,7 @@ class TestGenerateSingleFruitMasksValidation:
         def fake_get_single_fruit_masks(**kwargs):
             used_masks.append(kwargs["mask"])
 
-        monkeypatch.setattr(internal_analysis_mod, "get_single_fruit_masks", fake_get_single_fruit_masks)
-
+        monkeypatch.setattr(analysis_mod, "get_single_fruit_masks", fake_get_single_fruit_masks)
         c.generate_single_fruit_masks()
 
         assert used_masks[0] is c.workspace.mask_fruit
@@ -577,7 +559,6 @@ class TestGenerateSingleFruitMasksValidation:
     def test_dilation_factor_provided_updates_attribute(self, monkeypatch, tmp_path):
         c = self._prep_valid(monkeypatch, tmp_path)
         c.workspace.dilation_factor = None
-
         c.generate_single_fruit_masks(dilation_factor=3.0)
 
         assert c.workspace.dilation_factor == 3.0
@@ -585,7 +566,6 @@ class TestGenerateSingleFruitMasksValidation:
     def test_dilation_factor_none_keeps_previous_value(self, monkeypatch, tmp_path):
         c = self._prep_valid(monkeypatch, tmp_path)
         c.workspace.dilation_factor = 1.5
-
         c.generate_single_fruit_masks(dilation_factor=None)
 
         assert c.workspace.dilation_factor == 1.5
@@ -599,8 +579,7 @@ class TestGenerateSingleFruitMasksValidation:
         def fake_get_single_fruit_masks(**kwargs):
             received.update(kwargs)
 
-        monkeypatch.setattr(internal_analysis_mod, "get_single_fruit_masks", fake_get_single_fruit_masks)
-
+        monkeypatch.setattr(analysis_mod, "get_single_fruit_masks", fake_get_single_fruit_masks)
         c.generate_single_fruit_masks()
 
         assert received["dilation_factor"] == 4.2

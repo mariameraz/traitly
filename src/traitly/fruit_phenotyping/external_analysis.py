@@ -28,7 +28,7 @@ from traitly.utils.batch import (
 from traitly.fruit_phenotyping._analyzer.analysis import (
     validate_analysis_inputs,
     run_morphology_analysis,
-    run_color_analysis)
+    run_color_analysis, run_single_fruit_masks)
 #############
 # Get logs  #
 #############
@@ -287,8 +287,7 @@ class FruitExternalAnalyzer(FruitInternalAnalyzer):
         self,
         fruit_id: Optional[int] = None,
         plot_size: Optional[Tuple[int, int]] = (7, 5),
-        margin: Optional[int] = 5,
-    ) -> Dict[str, np.ndarray]:
+        margin: Optional[int] = 5) -> Dict[str, np.ndarray]:
         """
         Generate a mask for a single fruit cropped to its bounding box.
 
@@ -312,14 +311,12 @@ class FruitExternalAnalyzer(FruitInternalAnalyzer):
             :func:`~traitly.fruit_phenotyping.color_analysis.get_single_fruit_masks`
             for key definitions.
         """
-
-        super().generate_single_fruit_masks(
+        run_single_fruit_masks(
+            workspace=self.workspace,
             fruit_id=fruit_id,
             plot_size=plot_size,
-            overlay=False,
             margin=margin,
-            only_fruit=True,
-        )
+            only_fruit=True)
 
     def analyze_morphology(
         self,

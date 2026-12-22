@@ -41,9 +41,8 @@ from traitly.utils.batch import (
     _run_fruit_batch_loop,
     _save_fruit_batch_results,
     _config_from_json)
-from traitly.fruit_phenotyping.color_analysis import get_single_fruit_masks
 from traitly.fruit_phenotyping._analyzer.analysis import (
-    validate_analysis_inputs, run_morphology_analysis, run_color_analysis)
+    validate_analysis_inputs, run_morphology_analysis, run_color_analysis, run_single_fruit_masks)
 ##########################################################################################
 # Ignore warnings from torch
 ##########################################################################################
@@ -549,7 +548,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         overlay: bool = False,
         overlay_legend: bool = False,
         margin: int = 5,
-        only_fruit: bool = False,  # Needed for FruitExternalAnalysis, keep it False  for FruitInternalAnalysis
+        only_fruit: bool = False,
         dilation_factor: Optional[float] = None,
     ) -> Dict[str, np.ndarray]:
         """
@@ -575,9 +574,6 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         margin : int, optional
             Pixel margin added around the fruit bounding box crop. Default is
             5.
-        only_fruit : bool, optional
-            If True, display only the whole-fruit mask without internal tissue
-            breakdown. Default is False.
 
         Raises
         ------
@@ -586,46 +582,15 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             :attr:`fruit_locule_map` is not available, or if no fruits were
             detected.
         """
-
-        # Validation
-        if self.workspace.mask_fruit is None:
-            raise ValueError("No mask available. Run generate_fruit_mask() first.")
-        if self.workspace.contours is None:
-            raise ValueError("No contours available. Run detect_fruits() first.")
-        if self.workspace.fruit_locule_map is None:
-            raise ValueError(
-                "No fruit-locule mapping available. Run detect_fruits() first."
-            )
-
-        if not self.workspace.fruit_locule_map:
-            raise ValueError(
-                "No fruits detected. Make sure detect_fruits() found valid fruit "
-                "contours before calling analyze_color()."
-            )
-
-        if self.workspace.mask_locules is not None:
-            mask = self.workspace.mask_locules
-        else:
-            mask = self.workspace.mask_fruit
-
-        if dilation_factor is not None:
-            self.workspace.dilation_factor = dilation_factor
-
-        get_single_fruit_masks(
-            img=self.workspace.img,
-            mask=mask,
-            contours=self.workspace.contours,
-            fruit_locule_map=self.workspace.fruit_locule_map,
+        run_single_fruit_masks(
+            workspace=self.workspace,
             fruit_id=fruit_id,
             plot_size=plot_size,
             overlay=overlay,
-            margin=margin,
-            renumber=True,
             overlay_legend=overlay_legend,
-            plot=True,
+            margin=margin,
             only_fruit=only_fruit,
-            dilation_factor=self.workspace.dilation_factor,
-        )
+            dilation_factor=dilation_factor)
 
     ##########################################################################################
     #                                     MORPHOLOGY
