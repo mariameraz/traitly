@@ -31,6 +31,7 @@ from traitly.fruit_phenotyping._analyzer.scale import ScaleInfo
 import traitly.fruit_phenotyping._analyzer.analysis as analysis_mod
 import traitly.fruit_phenotyping._analyzer.references as ref_mod
 import traitly.fruit_phenotyping._analyzer.segmentation as seg_mod
+import traitly.fruit_phenotyping._analyzer.interactive as interactive_mod
 ##########################################################################
 # Valid cranberry image
 ##########################################################################
@@ -192,7 +193,7 @@ class TestEditMask:
         c.load_image(plot=False)
         c.generate_fruit_mask(plot=False)
         fake = c.workspace.mask_fruit.copy()
-        monkeypatch.setattr(internal_analysis_mod, "interactive_mask_editor",
+        monkeypatch.setattr(interactive_mod, "interactive_mask_editor",
                              lambda mask_in, original_img, verbose: fake)
         c.edit_mask(verbose=False)
         assert c.workspace.mask_fruit is fake
@@ -205,26 +206,36 @@ class TestEditMask:
         c.enhance_locule_contrast(plot=False)
         c.generate_locule_mask(plot=False)
         fake = c.workspace.mask_locules.copy()
-        monkeypatch.setattr(internal_analysis_mod, "interactive_mask_editor",
+        monkeypatch.setattr(interactive_mod, "interactive_mask_editor",
                              lambda mask_in, original_img, verbose: fake)
         c.edit_mask(verbose=False)
         assert c.workspace.mask_locules is fake
 
+from traitly.fruit_phenotyping import (
+    FruitInternalAnalyzer,
+    FruitExternalAnalyzer,
+)
+
+
+@pytest.mark.parametrize("analyzer_cls", [FruitInternalAnalyzer, FruitExternalAnalyzer])
 class TestGenerateColorScatterplot:
-    def test_raises_without_image(self):
-        c = FruitInternalAnalyzer(path=valid_img)
+    def test_raises_without_image(self, analyzer_cls):
+        c = analyzer_cls(path=valid_img)
+
         with pytest.raises(ValueError):
             c.generate_color_scatterplot()
 
-    def test_raises_invalid_sample_size(self):
-        c = FruitInternalAnalyzer(path=valid_img)
+    def test_raises_invalid_sample_size(self, analyzer_cls):
+        c = analyzer_cls(path=valid_img)
         c.load_image(plot=False)
+
         with pytest.raises(ValueError):
             c.generate_color_scatterplot(sample_size=0)
 
-    def test_runs_successfully(self):
-        c = FruitInternalAnalyzer(path=valid_img)
+    def test_runs_successfully(self, analyzer_cls):
+        c = analyzer_cls(path=valid_img)
         c.load_image(plot=False)
+
         with patch("matplotlib.pyplot.show"):
             c.generate_color_scatterplot(sample_size=100)
 

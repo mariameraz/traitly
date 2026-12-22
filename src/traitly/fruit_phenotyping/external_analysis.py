@@ -16,7 +16,7 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 
 # Internal
-from .internal_analysis import FruitInternalAnalyzer
+from ._analyzer.base import _BaseFruitAnalyzer
 from ._analyzer.segmentation import print_detection_summary
 from ..utils.batch import (
     _setup_batch,
@@ -102,14 +102,9 @@ def _process_external_image_worker(
 ##########################################################################################
 
 
-class FruitExternalAnalyzer(FruitInternalAnalyzer):
+class FruitExternalAnalyzer(_BaseFruitAnalyzer):
     """
     Fruit analyzer for external (whole-fruit) morphology and color analysis.
-
-    Extends :class:`~traitly.fruit_phenotyping.internal_analysis.FruitInternalAnalyzer`
-    to analyze fruits without internal segmentation (no locules, no internal
-    pericarp). Internal-only parameters are automatically stripped from any
-    configuration passed to the pipeline.
 
     Parameters
     ----------

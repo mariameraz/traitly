@@ -1,20 +1,13 @@
 # tests/fruit_phenotyping/test_external_analysis.py
 
-# ============================================================================
-# STANDARD LIBRARY
-# ============================================================================
+# Standard
 import copy
 from pathlib import Path
 
-# ============================================================================
-# THIRD-PARTY
-# ============================================================================
-import pytest
+# Third party
 import cv2
 
-# ============================================================================
-# INTERNAL
-# ============================================================================
+# Internal
 from traitly.fruit_phenotyping import FruitExternalAnalyzer
 
 white_bg = Path(__file__).parent.parent / "data" / "external" / "white_bg" / "cranberry_white_bg.jpg"
@@ -54,16 +47,12 @@ def _blue_base_no_label_no_yolo():
 
 @pytest.fixture(scope="module")
 def _blue_base_full_yolo():
-    """Loaded + measured cranberry (blue bg) with YOLO label detection enabled.
-    """
+    """Loaded + measured cranberry (blue bg) with YOLO label detection enabled."""
     cranberry = FruitExternalAnalyzer(path=blue_bg)
     cranberry.load_image(plot=False)
     cranberry.setup_measurements(detect_label=True, skip_yolo=False)
     return cranberry
 
-# ============================================================================
-# FUNCTION FIXTURES
-# ============================================================================
 @pytest.fixture
 def cranberry_white(_white_base):
     return copy.deepcopy(_white_base)
@@ -71,7 +60,6 @@ def cranberry_white(_white_base):
 @pytest.fixture
 def cranberry_blue(_blue_base):
     return copy.deepcopy(_blue_base)
-
 
 @pytest.fixture
 def cranberry_blue_labeled(_blue_base_labeled):
@@ -85,16 +73,13 @@ def cranberry_blue_no_label_no_yolo(_blue_base_no_label_no_yolo):
 def cranberry_blue_full_yolo(_blue_base_full_yolo):
     return copy.deepcopy(_blue_base_full_yolo)
 
-# ============================================================================
-# WHITE BACKGROUND TESTS
-# ============================================================================
+# White background:
 def test_circularity_valid_ranges(cranberry_white):
     cranberry_white.generate_fruit_mask(plot=False, background_color="white")
     cranberry_white.detect_fruits(plot=False)
     cranberry_white.analyze_morphology(plot=False, display_table=False)
     df = cranberry_white.results.morphology_results
     assert df["fruit_circularity"].between(0, 1).all()
-
 
 def test_fruits_detected(cranberry_white):
     cranberry_white.generate_fruit_mask(plot=False, background_color="white")
@@ -123,10 +108,8 @@ def test_pipeline_without_setup_measurements():
     cranberry.analyze_morphology(plot=False, display_table=False)
     cranberry.analyze_color(plot=False, display_table=False)
 
-# ============================================================================
-# BLUE BACKGROUND TESTS (default setup_measurements, no label detection)
-# ============================================================================
 
+# Default setup_measurements, no label detection
 def test_cranberry_blue_bg(cranberry_blue, tmp_path):
     cranberry_blue.setup_measurements()
     assert cranberry_blue.workspace.ref_roi
@@ -147,9 +130,7 @@ def test_invalid_tissue(cranberry_blue):
     cranberry_blue.detect_fruits(plot=False)
 
     with pytest.raises(TypeError):
-        cranberry_blue.analyze_color(
-            plot=False, display_table=False, tissue="outer_pericarp"
-        )
+        cranberry_blue.analyze_color(plot=False, display_table=False, tissue="outer_pericarp")
 
 def test_analyze_color_channels(cranberry_blue):
     cranberry_blue.generate_fruit_mask(plot=False, background_color="blue")
@@ -159,9 +140,7 @@ def test_analyze_color_channels(cranberry_blue):
     assert df is not None
     assert len(df) > 0
 
-# ============================================================================
-# BLUE BACKGROUND TESTS (label detection enabled, QR/YOLO fallback allowed)
-# ============================================================================
+# Label detection enabled, QR/YOLO fallback allowed)
 def test_detect_label(cranberry_blue_labeled):
     ws = cranberry_blue_labeled.workspace
     assert ws.label_roi is not None
@@ -170,18 +149,9 @@ def test_detect_label(cranberry_blue_labeled):
     assert ws.img_name
     assert cranberry_blue_labeled._img_copy.any()
     assert ws.img_hsv.any()
-    assert cranberry_blue_labeled.l_transformed is None
 
 
-def test_L_contrast(cranberry_blue_labeled):
-    cranberry_blue_labeled.generate_fruit_mask(plot=False)
-    cranberry_blue_labeled.enhance_locule_contrast(plot=False)
-    assert cranberry_blue_labeled.l_transformed.any()
-
-# ============================================================================
-# BLUE BACKGROUND TESTS (label off, YOLO skipped)
-# ============================================================================
-
+# Label off, YOLO skipped
 def test_create_mask_attributes(cranberry_blue_no_label_no_yolo):
     cranberry = cranberry_blue_no_label_no_yolo
     cranberry.generate_fruit_mask(plot=False)
@@ -191,9 +161,7 @@ def test_create_mask_attributes(cranberry_blue_no_label_no_yolo):
     assert cranberry.workspace.contours is None
     assert cranberry.workspace.fruit_locule_map is None
 
-# ============================================================================
 # YOLO label-detection path
-# ============================================================================
 @pytest.mark.slow
 def test_setup_measurements_attributes(cranberry_blue_full_yolo):
     assert cranberry_blue_full_yolo.label_text

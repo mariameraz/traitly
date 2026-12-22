@@ -119,8 +119,6 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
 
         super().__init__(path)
 
-        # Analysis results
-        self.results = None
 
     @property
     def l_transformed(self) -> Optional[np.ndarray]:
@@ -151,77 +149,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             otsu_offset=otsu_offset,
             plot_size=plot_size)
 
-    ##########################################################################################
-    # OPTIONAL : Open an interactive mask editor
-    ##########################################################################################
 
-    def edit_mask(self, verbose: bool = True) -> None:
-        """Manually edit the locule mask if available, otherwise the fruit mask."""
-
-        if self.workspace.mask_locules is not None:
-            self.workspace.mask_locules = interactive_mask_editor(
-                self.workspace.mask_locules,
-                original_img=self.workspace.img,
-                verbose = verbose
-            )
-        elif self.workspace.mask_fruit is not None:
-            self.workspace.mask_fruit= interactive_mask_editor(
-                self.workspace.mask_fruit,
-                original_img=self.workspace.img,
-                verbose = verbose
-            )
-        else:
-            raise ValueError(
-                "No mask found. Run generate_fruit_mask() and optionally, generate_locule_mask() first."
-            )
-
-
-    ##########################################################################################
-    # OPTIONAL : Create a scatterplot to visualize pixel colors (HSV space)
-    ##########################################################################################
-
-    def generate_color_scatterplot(
-        self,
-        sample_size: int = 10000,
-        plot_size: Tuple[int, int] = (18, 5),
-    ) -> None:
-        """
-        Display a scatterplot of pixel colors in HSV space.
-
-        Delegates to :func:`~traitly.fruit_phenotyping.segmentation.mask.generate_scatter_plot`
-        using a random pixel sample. Useful for choosing HSV thresholds before
-        calling :meth:`generate_fruit_mask`.
-
-        Parameters
-        ----------
-        sample_size : int, optional
-            Number of pixels to sample for the plot. Must be a positive
-            integer. Default is 10000.
-        plot_size : tuple of int, optional
-            Figure size ``(width, height)`` for the scatterplot. Default is
-            (18, 5).
-
-        Raises
-        ------
-        ValueError
-            If no image is loaded or ``sample_size`` is not a positive integer.
-        """
-        if self.workspace.img is None:
-            raise ValueError("No image loaded. Run load_img() first.")
-
-        if isinstance(sample_size, float) or sample_size < 1:
-            raise ValueError(
-                f"Invalid sample_size: {sample_size}. Sample size must be an integer > 0."
-            )
-
-        generate_scatter_plot(
-            img_hsv=self.workspace.img_hsv,
-            img_rgb=self.workspace.img[..., ::-1],
-            sample_size=sample_size,
-            plot_size=plot_size,
-        )
-
-        return None
 
 
     ##########################################################################################

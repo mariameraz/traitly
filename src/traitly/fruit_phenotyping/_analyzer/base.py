@@ -17,15 +17,16 @@ import numpy as np
 # INTERNAL IMPORTS
 # ============================================================================
 from .segmentation import build_fruit_mask, print_detection_summary
-from traitly.fruit_phenotyping.analysis_parameters import FruitAnalyzerParameters
-from traitly.fruit_phenotyping.segmentation.mask import find_fruits
-from traitly.utils.basic_functions import detect_img_name, load_img
-from traitly.utils import _save_parameters
-from traitly.utils.validation import _validate_color_image, _validate_img_suffix, _validate_path_exists
-from ..visualization.detections import plot_detections
 from .references import resolve_label, resolve_scale, resolve_color_checker
 from .workspace import AnalysisWorkspace
 from .deprecated import legacy_setup_measurements
+from .interactive import edit_workspace_mask
+from ..analysis_parameters import FruitAnalyzerParameters
+from ..segmentation.mask import find_fruits, generate_scatter_plot
+from ..visualization.detections import plot_detections
+from ...utils.basic_functions import detect_img_name, load_img
+from ...utils import _save_parameters
+from ...utils.validation import _validate_color_image, _validate_img_suffix, _validate_path_exists
 
 class _BaseFruitAnalyzer:
     """
@@ -50,9 +51,8 @@ class _BaseFruitAnalyzer:
         self._img_copy = None
         self._color_charts = None
 
-    ##########################################################################################
-    ## Load and display an image
-    ##########################################################################################
+        self.results = None
+
     def load_image(
         self,
         plot: bool = True,
@@ -61,8 +61,7 @@ class _BaseFruitAnalyzer:
         x: Optional[int] = None,
         y: Optional[int] = None,
         w: Optional[int] = None,
-        h: Optional[int] = None,
-    ) -> None:
+        h: Optional[int] = None) -> None:
         """
         Load the image from :attr:`input_path` and prepare its representations.
 
@@ -99,11 +98,8 @@ class _BaseFruitAnalyzer:
             plot=plot,
             plot_size=plot_size,
             show_axis=show_axis,
-            x=x,
-            y=y,
-            w=w,
-            h=h,
-        )
+            x=x, y=y, w=w, h=h)
+
         _validate_color_image(img)
 
         self.workspace.img = img
@@ -115,9 +111,6 @@ class _BaseFruitAnalyzer:
         # we always need this info available for session report in batch mode
         self._parameters.record_input(self.input_path)
 
-    ##########################################################################################
-    # Create a binary mask for fruits
-    ##########################################################################################
     def generate_fruit_mask(
         self,
         plot: bool = True,
@@ -138,8 +131,7 @@ class _BaseFruitAnalyzer:
         fill_holes: bool = False,
         fill_noise: Optional[int] = None,
         apply_convex_hull: bool = False,
-        erosion_px: int = 0,
-    ) -> None:
+        erosion_px: int = 0) -> None:
         """
         Generate a binary mask segmenting fruits from the background.
 
@@ -154,9 +146,7 @@ class _BaseFruitAnalyzer:
         """
         # Validate image
         if self.workspace.img is None:
-            raise ValueError(
-                "No image loaded. Run load_image() first."
-            )
+            raise ValueError("No image loaded. Run load_image() first.")
 
         # Record analysis parameters
         if self._record_analysis_parameters_saved:
@@ -182,8 +172,7 @@ class _BaseFruitAnalyzer:
             fill_holes=fill_holes,
             apply_convex_hull=apply_convex_hull,
             fill_noise=fill_noise,
-            invert=invert,
-        )
+            invert=invert)
 
         # Display mask
         if plot:
@@ -192,9 +181,6 @@ class _BaseFruitAnalyzer:
             plt.axis("off")
             plt.show()
 
-    ##########################################################################################
-    # Detect fruits on the mask
-    ##########################################################################################
     def detect_fruits(
         self,
         min_fruit_circularity: float = 0.5,
@@ -212,14 +198,9 @@ class _BaseFruitAnalyzer:
         pericarp_int_color: Tuple[int, int, int] = (93, 238, 255),
         pericarp_int_thickness: int = 2,
         dilation_factor: Optional[float] = None,
-        rescale_factor: Optional[float] = None,
-    ) -> None:
+        rescale_factor: Optional[float] = None) -> None:
         """
         Detect individual fruits and their locules from the binary mask.
-
-        Delegates to :func:`~traitly.fruit_phenotyping.segmentation.mask.find_fruits` using
-        ``state.mask_locules`` when available, otherwise ``state.mask_fruit``.
-        Populates ``state.contours`` and ``state.fruit_locule_map``.
 
         Parameters
         ----------
@@ -275,8 +256,7 @@ class _BaseFruitAnalyzer:
                 min_circularity=min_fruit_circularity,
                 min_locule_area=min_locule_area,
                 min_locules_per_fruit=min_locule_per_fruit,
-                rescale_factor=rescale_factor)
-            )
+                rescale_factor=rescale_factor))
 
         # Detection summary
         if verbose:
@@ -309,8 +289,7 @@ class _BaseFruitAnalyzer:
                 locule_thickness=locule_thickness,
                 pericarp_int_color=pericarp_int_color,
                 pericarp_int_thickness=pericarp_int_thickness,
-                dilation_factor=self.workspace.dilation_factor,
-            )
+                dilation_factor=self.workspace.dilation_factor)
 
     def find_label(
         self,
@@ -347,8 +326,7 @@ class _BaseFruitAnalyzer:
         length_cm=None,
         diameter_cm=None,
         skip_yolo=False,
-        px_per_cm=None,
-    ) -> None:
+        px_per_cm=None) -> None:
         """Calculate the pixel-to-centimeter scale."""
 
         if self.workspace.img is None:
@@ -435,3 +413,37 @@ class _BaseFruitAnalyzer:
             gpu=gpu,
             skip_qr=skip_qr,
             skip_yolo=skip_yolo)
+
+    def edit_mask(self, verbose: bool = True) -> None:
+        """Interactively edit the active segmentation mask."""
+        edit_workspace_mask(self.workspace, verbose=verbose)
+
+    def generate_color_scatterplot(
+        self,
+        sample_size: int = 10000,
+        plot_size: Tuple[int, int] = (18, 5)) -> None:
+        """
+        Display a scatterplot of pixel colors in HSV space.
+
+        Parameters
+        ----------
+        sample_size : int, optional
+            Number of pixels to sample for the plot. Must be a positive integer. Default is 10000.
+        plot_size : tuple of int, optional
+            Figure size ``(width, height)`` for the scatterplot. Default is (18, 5).
+
+        Raises
+        ------
+        ValueError
+            If no image is loaded or ``sample_size`` is not a positive integer.
+        """
+        if self.workspace.img is None:
+            raise ValueError("No image loaded. Run load_img() first.")
+        if isinstance(sample_size, float) or sample_size < 1:
+            raise ValueError(f"Invalid sample_size: {sample_size}. Sample size must be an integer > 0.")
+
+        generate_scatter_plot(
+            img_hsv=self.workspace.img_hsv, img_rgb=self.workspace.img[..., ::-1],
+            sample_size=sample_size, plot_size=plot_size)
+
+        return None
