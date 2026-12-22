@@ -30,6 +30,7 @@ from traitly.fruit_phenotyping._analyzer.label import LabelInfo
 from traitly.fruit_phenotyping._analyzer.scale import ScaleInfo
 import traitly.fruit_phenotyping._analyzer.analysis as analysis_mod
 import traitly.fruit_phenotyping._analyzer.references as ref_mod
+import traitly.fruit_phenotyping._analyzer.segmentation as seg_mod
 ##########################################################################
 # Valid cranberry image
 ##########################################################################
@@ -340,7 +341,7 @@ class TestGenerateLoculeMaskOtsu:
         def fake_create_mask_locules(**kwargs):
             captured["use_otsu"] = kwargs.get("use_otsu")
             return c.workspace.mask_fruit.copy()
-        monkeypatch.setattr(internal_analysis_mod, "create_mask_locules", fake_create_mask_locules)
+        monkeypatch.setattr(seg_mod, "create_mask_locules", fake_create_mask_locules)
         c.generate_locule_mask(plot=False, otsu_offset=10)
         assert captured["use_otsu"] is True
 
@@ -350,7 +351,7 @@ class TestGenerateLoculeMaskOtsu:
         def fake_create_mask_locules(**kwargs):
             captured["use_otsu"] = kwargs.get("use_otsu")
             return c.workspace.mask_fruit.copy()
-        monkeypatch.setattr(internal_analysis_mod, "create_mask_locules", fake_create_mask_locules)
+        monkeypatch.setattr(seg_mod, "create_mask_locules", fake_create_mask_locules)
         c.generate_locule_mask(plot=False, otsu_offset=None)
         assert captured["use_otsu"] is False
 

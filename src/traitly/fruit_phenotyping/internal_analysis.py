@@ -17,22 +17,22 @@ import numpy as np
 import pandas as pd
 
 # Internal
-from traitly.fruit_phenotyping._analyzer.base import _BaseFruitAnalyzer
-from traitly.fruit_phenotyping.segmentation.mask import (
+from ._analyzer.base import _BaseFruitAnalyzer
+from .segmentation.mask import (
     apply_contrast,
-    create_mask_locules,
     generate_l_channel_histogram,
     generate_scatter_plot,
     interactive_mask_editor)
-from traitly.utils.manage_params import _get_params, _clean_params
-from traitly.utils.batch import (
+from ..utils.manage_params import _get_params, _clean_params
+from ..utils.batch import (
     _setup_batch,
     _print_batch_header,
     _run_fruit_batch_loop,
     _save_fruit_batch_results,
     _config_from_json)
-from traitly.fruit_phenotyping._analyzer.analysis import (
+from ._analyzer.analysis import (
     validate_analysis_inputs, run_morphology_analysis, run_color_analysis, run_single_fruit_masks)
+from ._analyzer.segmentation import validate_locule_mask_inputs, build_locule_mask
 ##########################################################################################
 # Ignore warnings from torch
 ##########################################################################################
@@ -119,10 +119,17 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
 
         super().__init__(path)
 
-        # Locule contrast enhacement
-        self.l_transformed = None
         # Analysis results
         self.results = None
+
+    @property
+    def l_transformed(self) -> Optional[np.ndarray]:
+        """Return the enhanced L channel."""
+        return self.workspace.l_transformed
+
+    @l_transformed.setter
+    def l_transformed(self, value: Optional[np.ndarray]) -> None:
+        self.workspace.l_transformed = value
 
     ##########################################################################################
     #
@@ -136,22 +143,13 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         self, otsu_offset: int = 0, plot_size: Tuple[int, int] = (9, 3)
     ) -> None:
         """ """
-
-        if self.workspace.mask_fruit is None:
-            raise ValueError("No mask available. Run generate_fruit_mask() first.")
-
-        if self.l_transformed is None:
-            raise ValueError(
-                "Locule contrast not initialized. Run enhance_locule_contrast() first "
-                "(use contrast_method = 'none' if no transformation is requiered)"
-            )
+        validate_locule_mask_inputs(self.workspace)
 
         generate_l_channel_histogram(
-            l_transformed=self.l_transformed,
+            l_transformed=self.workspace.l_transformed,
             fruit_mask=self.workspace.mask_fruit,
             otsu_offset=otsu_offset,
-            plot_size=plot_size,
-        )
+            plot_size=plot_size)
 
     ##########################################################################################
     # OPTIONAL : Open an interactive mask editor
@@ -289,7 +287,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         if self._record_analysis_parameters_saved:
             self._parameters.record_locule_contrast(locals())
 
-        self.l_transformed = apply_contrast(
+        self.workspace.l_transformed = apply_contrast(
             img=self.workspace.img,
             contrast_method=contrast_method,
             gamma=gamma,
@@ -301,8 +299,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             compare=compare_method,
             kernel_blur=kernel_blur,
             clip_limit=clip_limit,
-            tile_grid_size=tile_grid_size,
-        )
+            tile_grid_size=tile_grid_size)
         return None
 
     ##########################################################################################
@@ -320,15 +317,9 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         min_locule_area: int = 0,
         invert_locule: bool = False,
         plot: bool = True,
-        plot_size: Tuple[int, int] = (10, 5),
-    ) -> None:
+        plot_size: Tuple[int, int] = (10, 5)) -> None:
         """
         Generate a fused mask containing fruits with their internal locules.
-
-        Delegates to :func:`~traitly.fruit_phenotyping.segmentation.mask.create_mask_locules`
-        using :attr:`l_transformed` (from :meth:`enhance_locule_contrast`) and
-        :attr:`mask_fruit`. Populates :attr:`mask_locules`, which replaces
-        :attr:`mask_fruit` as the active mask in downstream steps.
 
         Parameters
         ----------
@@ -358,43 +349,24 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         ValueError
             If :attr:`mask_fruit` or :attr:`l_transformed` is not available.
         """
-        # Validation
-
-        if self.workspace.mask_fruit is None:
-            raise ValueError("No mask available. Run generate_fruit_mask() first.")
-
-        if self.l_transformed is None:
-            raise ValueError(
-                "Locule contrast not initialized. Run enhance_locule_contrast() first "
-                "(use contrast_method = 'none' if no transformation is requiered)"
-            )
+        validate_locule_mask_inputs(self.workspace)
 
         if self._record_analysis_parameters_saved:
             self._parameters.record_locule_mask(locals())
 
-        if otsu_offset is not None:
-            use_otsu = True
-        else:
-            use_otsu = False
-
-        self.workspace.mask_locules = create_mask_locules(
-            l_transformed=self.l_transformed,
-            fruit_mask=self.workspace.mask_fruit,
+        self.workspace.mask_locules = build_locule_mask(
+            workspace=self.workspace,
             thresh_min=thresh_min,
             kernel_close=kernel_close,
             kernel_open=kernel_open,
             kernel_blur=kernel_blur,
             erosion_px=erosion_px,
-            use_otsu=use_otsu,
             otsu_offset=otsu_offset,
             min_fruit_area=min_fruit_area,
             min_locule_area=min_locule_area,
-            invert_locules=invert_locule,
+            invert_locule=invert_locule,
             plot=plot,
-            plot_size=plot_size,
-        )
-
-        return None
+            plot_size=plot_size)
 
 
     ##########################################################################################

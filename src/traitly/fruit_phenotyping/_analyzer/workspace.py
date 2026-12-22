@@ -16,6 +16,7 @@ class AnalysisWorkspace:
     contours: Optional[list] = None
     fruit_locule_map: Optional[dict] = None
     dilation_factor: Optional[float] = None
+    l_transformed: Optional[np.ndarray] = None
 
     @property
     def active_mask(self):

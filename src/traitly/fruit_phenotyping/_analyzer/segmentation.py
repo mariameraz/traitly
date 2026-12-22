@@ -3,7 +3,7 @@
 import cv2
 import numpy as np
 
-from traitly.fruit_phenotyping.segmentation.mask import create_mask
+from traitly.fruit_phenotyping.segmentation.mask import create_mask, create_mask_locules
 
 from .helpers import _fill_box
 from .workspace import AnalysisWorkspace
@@ -79,3 +79,30 @@ def print_detection_summary(
             print(f"        - {name}: {value}")
 
     print("=" * 37)
+
+def validate_locule_mask_inputs(workspace) -> None:
+    """Validate inputs required for locule mask generation."""
+
+    if workspace.mask_fruit is None:
+        raise ValueError("No mask available. Run generate_fruit_mask() first.")
+
+    if workspace.l_transformed is None:
+        raise ValueError(
+            "Locule contrast not initialized. Run enhance_locule_contrast() first "
+            "(use contrast_method = 'none' if no transformation is required)")
+
+def build_locule_mask(
+    workspace,
+    *,
+    otsu_offset=None,
+    invert_locule=False,
+    **mask_params):
+    """Build the fused fruit-locule mask from validated inputs."""
+
+    return create_mask_locules(
+        l_transformed=workspace.l_transformed,
+        fruit_mask=workspace.mask_fruit,
+        use_otsu=otsu_offset is not None,
+        otsu_offset=otsu_offset,
+        invert_locules=invert_locule,
+        **mask_params)
