@@ -154,3 +154,49 @@ class FruitAnalyzerParameters(AnalysisParameters):
     def record_color_checker(self) -> None:
         """Record color checker detection."""
         self.detect_color_checker_params = {"detect_color_checker": True}
+
+    def record_load_image(self, params: Dict[str, Any]) -> None:
+        """Record image loading and cropping parameters."""
+        keys = ("x", "y", "w", "h")
+        self.load_image_params = {
+            key: params[key] for key in keys}
+
+    def record_input(self, input_path: str) -> None:
+        """Record the input image or directory path."""
+        self.input_params = {"input_path": input_path}
+
+    def record_fruit_mask(self, params: Dict[str, Any]) -> None:
+        """Record fruit segmentation parameters."""
+        keys = (
+            "stamp",
+            "lower_hsv",
+            "upper_hsv",
+            "background_color",
+            "invert",
+            "kernel_blur",
+            "kernel_open",
+            "kernel_close",
+            "canny_min",
+            "canny_max",
+            "n_iteration",
+            "fill_holes",
+            "fill_noise",
+            "apply_convex_hull",
+            "roi_expansion",
+            "remove_roi",
+            "erosion_px")
+
+        self.generate_fruit_mask_params = {key: params[key] for key in keys}
+
+    def record_detect_fruits(self, params: Dict[str, Any]) -> None:
+        """Record fruit and locule detection parameters."""
+
+        keys = (
+            "min_fruit_area",
+            "max_fruit_area",
+            "min_fruit_circularity",
+            "min_locule_area",
+            "min_locule_per_fruit",
+            "rescale_factor")
+
+        self.detect_fruits_params = {key: params[key] for key in keys}

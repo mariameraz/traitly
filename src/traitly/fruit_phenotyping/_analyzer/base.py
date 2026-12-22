@@ -89,9 +89,7 @@ class _BaseFruitAnalyzer:
         _validate_img_suffix(Path(self.input_path))
 
         if self._is_metadata_saved:
-            self._parameters.load_image_params = {
-                "x": x, "y": y, "w": w, "h": h
-            }
+            self._parameters.input_params = {"input_path": self.input_path}
 
         img = load_img(
             self.input_path,
@@ -110,7 +108,9 @@ class _BaseFruitAnalyzer:
         self.workspace.img_hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
         self.workspace.img_name = detect_img_name(self.input_path)
 
-        self._parameters.input_params = {"input_path": self.input_path}
+        # Keep input_path param record out of if_._is_metadata_saved condition,
+        # we always need this info available for session report in batch mode
+        self._parameters.record_input(self.input_path)
 
     ##########################################################################################
     # Create a binary mask for fruits
@@ -153,25 +153,7 @@ class _BaseFruitAnalyzer:
             raise ValueError("No image loaded. Run load_image() first.")
 
         if self._is_metadata_saved:
-            self._parameters.generate_fruit_mask_params = {
-                "stamp": stamp,
-                "lower_hsv": lower_hsv,
-                "upper_hsv": upper_hsv,
-                "background_color": background_color,
-                "invert": invert,
-                "kernel_blur": kernel_blur,
-                "kernel_open": kernel_open,
-                "kernel_close": kernel_close,
-                "canny_min": canny_min,
-                "canny_max": canny_max,
-                "n_iteration": n_iteration,
-                "fill_holes": fill_holes,
-                "fill_noise": fill_noise,
-                "apply_convex_hull": apply_convex_hull,
-                "roi_expansion": roi_expansion,
-                "remove_roi": remove_roi,
-                "erosion_px": erosion_px,
-            }
+            self._parameters.record_fruit_mask(locals())
 
         if stamp:
             img = 255 - self.workspace.img[..., ::-1]
@@ -305,14 +287,7 @@ class _BaseFruitAnalyzer:
             raise ValueError("No mask available. Run generate_fruit_mask() first.")
 
         if self._is_metadata_saved:
-            self._parameters.detect_fruits_params = {
-                "min_fruit_area": min_fruit_area,
-                "max_fruit_area": max_fruit_area,
-                "min_fruit_circularity": min_fruit_circularity,
-                "min_locule_area": min_locule_area,
-                "min_locule_per_fruit": min_locule_per_fruit,
-                "rescale_factor": rescale_factor,
-            }
+            self._parameters.record_detect_fruits(locals())
 
         self.workspace.contours, self.workspace.fruit_locule_map = find_fruits(
             self.workspace.active_mask,
