@@ -29,6 +29,7 @@ import traitly.fruit_phenotyping.visualization.detections as detections
 from traitly.fruit_phenotyping._analyzer.label import LabelInfo
 from traitly.fruit_phenotyping._analyzer.scale import ScaleInfo
 import traitly.fruit_phenotyping._analyzer.analysis as analysis_mod
+import traitly.fruit_phenotyping._analyzer.references as ref_mod
 ##########################################################################
 # Valid cranberry image
 ##########################################################################
@@ -389,7 +390,7 @@ class TestSetupMeasurementsPlotOrientation:
     def _prep_common(self, monkeypatch, tmp_path):
         c = _make_analyzer(monkeypatch, tmp_path)
         monkeypatch.setattr(
-            internal_analysis_mod, "detect_label_info",
+            ref_mod, "detect_label_info",
             lambda *a, **k: LabelInfo("No detected", None),
         )
         monkeypatch.setattr(
@@ -412,7 +413,7 @@ class TestSetupMeasurementsPlotOrientation:
             return ScaleInfo(px_per_cm=None, ref_roi=[np.array([[0, 0]]), np.array([[1, 1]])],
                 annotated_img=img.copy())
 
-        monkeypatch.setattr(internal_analysis_mod, "calibrate_scale", fake_calibrate)
+        monkeypatch.setattr(ref_mod, "calibrate_scale", fake_calibrate)
 
         figsizes = []
         monkeypatch.setattr(internal_analysis_mod.plt, "figure",
@@ -429,7 +430,7 @@ class TestSetupMeasurementsPlotOrientation:
         def fake_calibrate(img, **kw):
             return ScaleInfo(px_per_cm=None, ref_roi=[np.array([[0, 0]]), np.array([[1, 1]])],
                 annotated_img=img.copy())
-        monkeypatch.setattr(internal_analysis_mod, "calibrate_scale", fake_calibrate)
+        monkeypatch.setattr(ref_mod, "calibrate_scale", fake_calibrate)
 
         figsizes = []
         monkeypatch.setattr(

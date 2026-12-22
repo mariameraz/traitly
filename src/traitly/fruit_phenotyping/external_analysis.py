@@ -119,45 +119,6 @@ class FruitExternalAnalyzer(FruitInternalAnalyzer):
 
         self.external_features = None
 
-    def setup_measurements(
-        self,
-        plot: bool = False,
-        font_size: int = 3,
-        confidence: float = 0.6,
-        detect_label: bool = False,
-        verbose: bool = True,
-        plot_size: Tuple[int, int] = (5, 5),
-        language_label: List[str] = ["es", "en"],
-        width_cm: Optional[float] = None,
-        length_cm: Optional[float] = None,
-        diameter_cm: Optional[float] = None,
-        gpu: bool = False,
-        skip_qr: bool = False,
-        skip_yolo: bool = False,
-    ):
-        """
-        Set up scale calibration and [reference size, label text, color checker] detection.
-
-        Delegates to the parent implementation. See
-        :meth:`~traitly.fruit_phenotyping.internal_analysis.FruitInternalAnalyzer.setup_measurements`
-        for full parameter documentation.
-        """
-        super().setup_measurements(
-            plot=plot,
-            font_size=font_size,
-            confidence=confidence,
-            detect_label=detect_label,
-            verbose=verbose,
-            plot_size=plot_size,
-            language_label=language_label,
-            width_cm=width_cm,
-            length_cm=length_cm,
-            diameter_cm=diameter_cm,
-            gpu=gpu,
-            skip_qr=skip_qr,
-            skip_yolo=skip_yolo,
-        )
-
     def generate_fruit_mask(
         self,
         plot: bool = True,

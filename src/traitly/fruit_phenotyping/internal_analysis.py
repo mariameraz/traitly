@@ -2,9 +2,7 @@
 
 """ Internal fruit analysis pipeline for traitly. """
 
-# ============================================================================
-# STANDARD LIBRARY
-# ============================================================================
+# Standard
 import os
 import time
 import warnings
@@ -12,22 +10,14 @@ from datetime import datetime
 from typing import Dict, List, Optional, Tuple
 import copy
 
-
-# ============================================================================
-# THIRD-PARTY LIBRARIES
-# ============================================================================
+# Third party
 import cv2
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-# ============================================================================
-# INTERNAL IMPORTS
-# ============================================================================
+# Internal
 from traitly.fruit_phenotyping._analyzer.base import _BaseFruitAnalyzer
-from traitly.fruit_phenotyping._analyzer.label import detect_label_info
-from traitly.fruit_phenotyping._analyzer.scale import calibrate_scale
-from traitly.fruit_phenotyping._analyzer.helpers import plot_reference_rois
 from traitly.fruit_phenotyping.segmentation.mask import (
     apply_contrast,
     create_mask_locules,
@@ -133,137 +123,6 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         self.l_transformed = None
         # Analysis results
         self.results = None
-
-    ##########################################################################################
-    # Wrapper: label + size reference detection
-    ##########################################################################################
-    def _setup_measurements(
-        self,
-        plot: bool = False,
-        font_size: int = 3,
-        confidence: float = 0.6,
-        detect_label: bool = False,
-        verbose: bool = True,
-        plot_size: Tuple[int, int] = (5, 5),
-        language_label: List[str] = ["es", "en"],
-        width_cm: Optional[float] = None,
-        length_cm: Optional[float] = None,
-        diameter_cm: Optional[float] = None,
-        gpu: bool = False,
-        skip_qr: bool = False,
-        skip_yolo: bool = False,
-    ) -> None:
-        """
-        Detect label text and calculate the pixel-to-centimetre scale factor.
-
-        NOTE: setup_measurements() is deprecated and will be removed in a future.
-        Use find_label() and calibration() instead.
-
-        Orchestrates :meth:`_setup_label` and :meth:`_setup_calibration` in
-        order. Populates :attr:`label_text`, :attr:`label_roi`, :attr:`ref_roi`, and
-        :attr:`px_per_cm`.
-
-        Parameters
-        ----------
-        plot: bool, optional
-            If True, display a cropped view of each detected reference ROI.
-            Default is False.
-        font_size : int, optional
-            Font size forwarded to :meth:`_setup_calibration`. Default is 3.
-        confidence : float, optional
-            Detection confidence forwarded to :meth:`_setup_calibration`.
-            Default is 0.6.
-        detect_label : bool, optional
-            If True, run full label detection including OCR in
-            :meth:`_setup_label`. Default is False.
-        verbose : bool, optional
-            If True, print progress and results. Default is True.
-        plot_size : tuple of int, optional
-            Figure size for reference ROI plots. Default is (5, 5).
-        language_label : list of str, optional
-            OCR language codes forwarded to :meth:`_setup_label`. Default is
-            ``["es", "en"]``.
-        width_cm : float or None, optional
-            Known reference width in centimetres, forwarded to
-            :meth:`_setup_calibration`. Default is None.
-        length_cm : float or None, optional
-            Known reference length in centimetres, forwarded to
-            :meth:`_setup_calibration`. Default is None.
-        diameter_cm : float or None, optional
-            Known reference diameter in centimetres, forwarded to
-            :meth:`_setup_calibration`. Default is None.
-        gpu : bool, optional
-            If True, use GPU for OCR in :meth:`_setup_label`. Default is False.
-        skip_qr : bool, optional
-            If True, skip QR detection in :meth:`_setup_label`. Default is
-            False.
-        skip_yolo : bool, optional
-            If True and ``width_cm`` and ``length_cm`` are set, skip YOLO
-            detection in :meth:`_setup_calibration`. Default is False.
-
-        """
-        if self.workspace.img is None:
-            raise ValueError("No image loaded. Run load_img() first.")
-
-        # 1) label
-        label = detect_label_info(
-            self.workspace.img,
-            detect_text=detect_label,
-            languages=language_label,
-            gpu=gpu,
-            skip_qr=skip_qr,
-            known_text=self.label_text,
-            verbose=verbose,
-            deprecated=True
-        )
-        self.label_text = label.text
-        self.workspace.label_roi = label.roi
-
-        # 2) calibration
-        scale = calibrate_scale(
-            self.workspace.img,
-            width_cm=width_cm,
-            length_cm=length_cm,
-            diameter_cm=diameter_cm,
-            skip_yolo=skip_yolo,
-            confidence=confidence,
-            font_size=font_size,
-            verbose=verbose,
-        )
-        self.px_per_cm = scale.px_per_cm
-        self.workspace.ref_roi = scale.ref_roi
-        self._img_copy = scale.annotated_img
-
-        # Plot
-        if plot and self.workspace.ref_roi:
-            plot_reference_rois(
-                self._img_copy,
-                self.workspace.ref_roi,
-                plot_size=plot_size,
-            )
-
-        return None
-
-    def setup_measurements(self, plot=False, font_size=3, confidence=0.6,
-                           detect_label=False, verbose=True, plot_size=(5, 5),
-                           language_label=["es", "en"], width_cm=None,
-                           length_cm=None, diameter_cm=None, gpu=False,
-                           skip_qr=False, skip_yolo=False) -> None:
-        """
-        .. deprecated:: 0.4.0
-            Use :meth:`label` and :meth:`calibration` instead.
-        """
-        warnings.warn(
-            "°‧ 𓆝 𓆟 𓆞 ·｡ setup_measurements() is deprecated and will be removed in a future "
-            "version  °‧ 𓆝 𓆟 𓆞 ·｡ . Use find_label() and calibration() instead.",
-            DeprecationWarning, stacklevel=2,
-        )
-        self._setup_measurements(
-            plot=plot, font_size=font_size, confidence=confidence,
-            detect_label=detect_label, verbose=verbose, plot_size=plot_size,
-            language_label=language_label, width_cm=width_cm, length_cm=length_cm,
-            diameter_cm=diameter_cm, gpu=gpu, skip_qr=skip_qr, skip_yolo=skip_yolo,
-        )
 
     ##########################################################################################
     #

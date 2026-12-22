@@ -2,6 +2,7 @@
 # STANDARD LIBRARY
 # ============================================================================
 import os
+import warnings
 from pathlib import Path
 from typing import Optional, Tuple
 
@@ -24,7 +25,7 @@ from traitly.utils.validation import _validate_color_image, _validate_img_suffix
 from ..visualization.detections import plot_detections
 from .references import resolve_label, resolve_scale, resolve_color_checker
 from .workspace import AnalysisWorkspace
-
+from .deprecated import legacy_setup_measurements
 
 class _BaseFruitAnalyzer:
     """
@@ -393,3 +394,44 @@ class _BaseFruitAnalyzer:
             self.input_path,
             self._parameters,
             output_path)
+
+    def setup_measurements(
+        self,
+        plot=False,
+        font_size=3,
+        confidence=0.6,
+        detect_label=False,
+        verbose=True,
+        plot_size=(5, 5),
+        language_label=["es", "en"],
+        width_cm=None,
+        length_cm=None,
+        diameter_cm=None,
+        gpu=False,
+        skip_qr=False,
+        skip_yolo=False) -> None:
+        """
+        .. deprecated:: 0.4.0
+            Use :meth:`find_label` and :meth:`calibration` instead.
+        """
+        warnings.warn(
+            "°‧ 𓆝 𓆟 𓆞 ·｡ setup_measurements() is deprecated "
+            "and will be removed in a future version  °‧ 𓆝 𓆟 𓆞 ·｡ . "
+            "Use find_label() and calibration() instead.",
+            DeprecationWarning, stacklevel=2)
+
+        legacy_setup_measurements(
+            analyzer=self,
+            plot=plot,
+            font_size=font_size,
+            confidence=confidence,
+            detect_label=detect_label,
+            verbose=verbose,
+            plot_size=plot_size,
+            language_label=language_label,
+            width_cm=width_cm,
+            length_cm=length_cm,
+            diameter_cm=diameter_cm,
+            gpu=gpu,
+            skip_qr=skip_qr,
+            skip_yolo=skip_yolo)

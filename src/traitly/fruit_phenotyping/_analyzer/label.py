@@ -37,7 +37,6 @@ _NO_TEXT = "No detected"
 _YOLO_CONF = 0.4
 _QR_MAX_SIDE = 1300 # px
 
-
 @dataclass(frozen=True)
 class LabelInfo:
     """

@@ -18,7 +18,8 @@ def resolve_label(
     gpu: bool,
     skip_qr: bool,
     known_text: Optional[str],
-    verbose: bool) -> Optional[str]:
+    verbose: bool,
+    deprecated: bool = False) -> Optional[str]:
     """Detect the image label and update its reference ROI."""
 
     label = detect_label_info(
@@ -28,7 +29,8 @@ def resolve_label(
         gpu=gpu,
         skip_qr=skip_qr,
         known_text=known_text,
-        verbose=verbose)
+        verbose=verbose,
+        deprecated=deprecated)
 
     workspace.label_roi = label.roi
 
