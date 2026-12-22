@@ -147,10 +147,7 @@ def analyze_fruits_morphology(
     # Create empty list to save results
     results = []
 
-    # For each fruit and its locules:
-    sequential_id = 1
-
-    for fruit_id, locules in items:
+    for sequential_id, (fruit_id, locules) in enumerate(items, start=1):
         try:
             analysis = analyze_single_fruit_morphology(
                 fruit_id=fruit_id,
@@ -194,8 +191,6 @@ def analyze_fruits_morphology(
                     sequential_id=sequential_id,
                     unit=unit,)
                 })
-
-            sequential_id += 1
 
         except Exception as e:
             print(f"Error processing fruit {fruit_id}: {e}")
