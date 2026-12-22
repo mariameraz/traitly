@@ -2,14 +2,16 @@
 
 from typing import Optional
 
+import cv2
 import numpy as np
 import pandas as pd
 
 from .workspace import AnalysisWorkspace
-
 from ..results_image import ResultsImage
 from ..morphology.analysis import analyze_fruits_morphology
-
+from ..color_analysis import analyze_all_fruits_color, get_fruit_color_histograms
+from ..visualization.config import VisualizationConfig
+from ..visualization.annotations import annotate_all_fruits
 
 def validate_analysis_inputs(
     workspace: AnalysisWorkspace) -> None:
@@ -73,5 +75,95 @@ def run_morphology_analysis(
 
     # Prepare morphology results table
     results.morphology_results = pd.DataFrame(results.morphology_results)
+
+    return results
+
+
+def run_color_analysis(
+    workspace,
+    *,
+    input_path,
+    label_text,
+    annotated_img,
+    previous_results,
+    annotate,
+    stat,
+    tissue,
+    color_space,
+    get_color_histogram,
+    dark_thresh,
+    plot,
+    plot_size,
+    pericarp_int_color,
+    pericarp_int_thickness,
+    **annotation_options,
+) -> ResultsImage:
+    """Execute color analysis and store the resulting measurements."""
+    results = previous_results
+
+    if results is None:
+        results = ResultsImage(res_img=None, path=input_path)
+
+    mask = workspace.active_mask
+
+    if get_color_histogram:
+        color_results = get_fruit_color_histograms(
+            img=workspace.img,
+            hsv_img=workspace.img_hsv,
+            label=label_text,
+            contours=workspace.contours,
+            mask=mask,
+            fruit_locule_map=workspace.fruit_locule_map,
+            image_name=workspace.img_name,
+            color_space=color_space,
+            renumber=True,
+            normalize=False,
+            dark_threshold=dark_thresh)
+
+        results.color_results = pd.DataFrame(color_results)
+    else:
+        color_results = analyze_all_fruits_color(
+            img=workspace.img,
+            mask=mask,
+            contours=workspace.contours,
+            fruit_locule_map=workspace.fruit_locule_map,
+            stat=stat,
+            tissue=tissue,
+            renumber=True,
+            color_space=color_space,
+            dilation_factor=workspace.dilation_factor,
+            dark_threshold=dark_thresh)
+
+        df = pd.concat(
+            {fruit_id: pd.DataFrame(tissues).T for fruit_id, tissues in color_results.items()},
+            names=["fruit_id", "tissue"]).reset_index()
+
+        df.insert(0, "image_name", workspace.img_name)
+        df.insert(1, "label", label_text)
+
+        results.color_results = df
+
+    results.color_image = None
+
+    if annotate:
+        annotation_source = (annotated_img if annotated_img is not None else workspace.img)
+
+        results.color_image = annotation_source.copy()
+        config = VisualizationConfig(padding=10, **annotation_options)
+
+        annotate_all_fruits(
+            annotated_img=results.color_image,
+            contours=workspace.contours,
+            fruit_locule_map=workspace.fruit_locule_map,
+            config=config,
+            pericarp_int_color=pericarp_int_color,
+            pericarp_int_thickness=pericarp_int_thickness,
+            dilation_factor=workspace.dilation_factor)
+
+        if plot:
+            plt.figure(figsize=plot_size)
+            plt.imshow(cv2.cvtColor(results.color_image, cv2.COLOR_BGR2RGB))
+            plt.axis("off")
+            plt.show()
 
     return results

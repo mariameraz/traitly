@@ -28,39 +28,22 @@ from traitly.fruit_phenotyping._analyzer.base import _BaseFruitAnalyzer
 from traitly.fruit_phenotyping._analyzer.label import detect_label_info
 from traitly.fruit_phenotyping._analyzer.scale import calibrate_scale
 from traitly.fruit_phenotyping._analyzer.helpers import plot_reference_rois
-
-
 from traitly.fruit_phenotyping.segmentation.mask import (
     apply_contrast,
     create_mask_locules,
     generate_l_channel_histogram,
     generate_scatter_plot,
-    interactive_mask_editor,
-)
-
+    interactive_mask_editor)
 from traitly.utils.manage_params import _get_params, _clean_params
-
 from traitly.utils.batch import (
     _setup_batch,
     _print_batch_header,
     _run_fruit_batch_loop,
     _save_fruit_batch_results,
-    _config_from_json,
-)
-
-
-from traitly.fruit_phenotyping.results_image import ResultsImage
-
-from traitly.fruit_phenotyping.color_analysis import (
-    analyze_all_fruits_color,
-    get_fruit_color_histograms,
-    get_single_fruit_masks,
-)
-from traitly.fruit_phenotyping.morphology.analysis import analyze_fruits_morphology
-
-from traitly.fruit_phenotyping.visualization.config import VisualizationConfig
-from traitly.fruit_phenotyping.visualization.annotations import annotate_all_fruits
-from traitly.fruit_phenotyping._analyzer.analysis import validate_analysis_inputs, run_morphology_analysis
+    _config_from_json)
+from traitly.fruit_phenotyping.color_analysis import get_single_fruit_masks
+from traitly.fruit_phenotyping._analyzer.analysis import (
+    validate_analysis_inputs, run_morphology_analysis, run_color_analysis)
 ##########################################################################################
 # Ignore warnings from torch
 ##########################################################################################
@@ -126,11 +109,6 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
     Manages the full single-image pipeline: image loading, scale
     calibration, label detection, mask generation, fruit and locule
     detection, morphological feature extraction, and color analysis.
-    Results are stored in :attr:`results` as a :class:`ResultsImage`
-    and analysis metadata is tracked in :attr:`parameters`.
-
-    For external (whole-fruit only) analysis without locule segmentation,
-    use :class:`~traitly.fruit_phenotyping.external_analysis.FruitExternalAnalyzer`.
 
     Parameters
     ----------
@@ -178,6 +156,9 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
     ) -> None:
         """
         Detect label text and calculate the pixel-to-centimetre scale factor.
+
+        NOTE: setup_measurements() is deprecated and will be removed in a future.
+        Use find_label() and calibration() instead.
 
         Orchestrates :meth:`_setup_label` and :meth:`_setup_calibration` in
         order. Populates :attr:`label_text`, :attr:`label_roi`, :attr:`ref_roi`, and
@@ -922,7 +903,6 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             :attr:`fruit_locule_map` is not available, or if no fruits were
             detected.
         """
-
         validate_analysis_inputs(self.workspace)
 
         if self.label_text is None:
@@ -932,97 +912,44 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             self.workspace.dilation_factor = dilation_factor
 
         if self._record_analysis_parameters_saved:
-            self._parameters.record_color(locals(), dilation_factor=self.workspace.dilation_factor)
-
-        if self.results is None:
-            self.results = ResultsImage(res_img=None, path=self.input_path)
-
-        # use locule mask if available, otherwise use fruit mask
-        if self.workspace.mask_locules is not None:
-            mask = self.workspace.mask_locules
-        else:
-            mask = self.workspace.mask_fruit
-
-        if get_color_histogram:
-            color_results = get_fruit_color_histograms(
-                img=self.workspace.img,
-                hsv_img=self.workspace.img_hsv,
-                label=self.label_text,
-                contours=self.workspace.contours,
-                mask=mask,
-                fruit_locule_map=self.workspace.fruit_locule_map,
-                image_name=self.workspace.img_name,
-                color_space=color_space,
-                renumber=True,
-                normalize=False,
-                dark_threshold=dark_thresh,
-            )
-
-            self.results.color_results = pd.DataFrame(color_results)
-
-        else:
-            color_results = analyze_all_fruits_color(
-                img=self.workspace.img,
-                mask=mask,
-                contours=self.workspace.contours,
-                fruit_locule_map=self.workspace.fruit_locule_map,
-                stat=stat,
-                tissue=tissue,
-                renumber=True,
-                color_space=color_space,
-                dilation_factor=self.workspace.dilation_factor,
-                dark_threshold=dark_thresh,
-            )
-
-            df = pd.concat(
-                {
-                    fruit_id: pd.DataFrame(tissues).T
-                    for fruit_id, tissues in color_results.items()
-                },
-                names=["fruit_id", "tissue"],
-            ).reset_index()
-
-            df.insert(0, "image_name", self.workspace.img_name)
-            df.insert(1, "label", self.label_text)
-            self.results.color_results = df
-
-        # Annotate independent image for color results
-        self.results.color_image = None
-
-        if self._annotate:
-            annotation_source = self._img_copy if self._img_copy is not None else self.workspace.img
-            self.results.color_image = annotation_source.copy()
-
-            config = VisualizationConfig(
-                font_scale=font_size,
-                font_thickness=font_thickness,
-                pericarp_ext_color=pericarp_ext_color,
-                pericarp_ext_thickness=pericarp_ext_thickness,
-                locule_thickness=locule_thickness,
-                locule_color=locule_color,
-                label_position=label_position,
-                padding=10,
-                text_color=font_color,
-                label_background_color=label_color,
-                label_opacity=label_opacity)
-
-            annotate_all_fruits(
-                annotated_img=self.results.color_image,
-                contours=self.workspace.contours,
-                fruit_locule_map=self.workspace.fruit_locule_map,
-                config=config,
-                pericarp_int_color=pericarp_int_color,
-                pericarp_int_thickness=pericarp_int_thickness,
+            self._parameters.record_color(
+                locals(),
                 dilation_factor=self.workspace.dilation_factor)
 
-            if plot:
-                plt.figure(figsize=plot_size)
-                plt.imshow(cv2.cvtColor(self.results.color_image, cv2.COLOR_BGR2RGB))
-                plt.axis("off")
-                plt.show()
+        self.results = run_color_analysis(
+            workspace=self.workspace,
+            input_path=self.input_path,
+            label_text=self.label_text,
+            annotated_img=self._img_copy,
+            previous_results=self.results,
+            annotate=self._annotate,
+            # Color
+            stat=stat,
+            tissue=tissue,
+            color_space=color_space,
+            get_color_histogram=get_color_histogram,
+            dark_thresh=dark_thresh,
+            # Plot
+            plot=plot,
+            plot_size=plot_size,
+            # Labels
+            font_scale=font_size,
+            font_thickness=font_thickness,
+            text_color=font_color,
+            label_position=label_position,
+            label_background_color=label_color,
+            label_opacity=label_opacity,
+            # Contours
+            pericarp_ext_color=pericarp_ext_color,
+            pericarp_ext_thickness=pericarp_ext_thickness,
+            pericarp_int_color=pericarp_int_color,
+            pericarp_int_thickness=pericarp_int_thickness,
+            locule_color=locule_color,
+            locule_thickness=locule_thickness)
 
         if display_table:
             return self.results.color_results
+
 
 
     ##########################################################################################
