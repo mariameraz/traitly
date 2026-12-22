@@ -1,13 +1,6 @@
 # traitly/fruit_phenotyping/internal_analysis.py
 
-"""
-Internal fruit analysis pipeline for traitly.
-
-Provides :class:`FruitInternalAnalyzer`, the core analyzer class for
-whole-fruit and internal morphology, color, and symmetry analysis.
-Supports single-image and batch folder processing with optional
-multiprocessing via :func:`_process_internal_image_worker`.
-"""
+""" Internal fruit analysis pipeline for traitly. """
 
 # ============================================================================
 # STANDARD LIBRARY
@@ -67,7 +60,7 @@ from traitly.fruit_phenotyping.morphology.analysis import analyze_fruits_morphol
 
 from traitly.fruit_phenotyping.visualization.config import VisualizationConfig
 from traitly.fruit_phenotyping.visualization.annotations import annotate_all_fruits
-
+from traitly.fruit_phenotyping._analyzer.analysis import validate_analysis_inputs, run_morphology_analysis
 ##########################################################################################
 # Ignore warnings from torch
 ##########################################################################################
@@ -773,94 +766,61 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             :attr:`fruit_locule_map` is not available, or if no fruits were
             detected.
         """
-        # Validation
-        if self.workspace.mask_fruit is None:
-            raise ValueError("No mask available. Run generate_fruit_mask() first.")
-        if self.workspace.contours is None:
-            raise ValueError("No contours available. Run detect_fruits() first.")
-        if self.workspace.fruit_locule_map is None:
-            raise ValueError(
-                "No fruit-locule mapping available. Run detect_fruits() first."
-            )
-
-        if not self.workspace.fruit_locule_map:
-            raise ValueError(
-                "No fruits detected. Make sure detect_fruits() found valid fruit contours before calling analyze_color()."
-            )
+        # Validate analysis inputs
+        validate_analysis_inputs(self.workspace)
 
         if self.label_text is None:
             self.label_text = "No detected"
 
-        annotation_source = self._img_copy if self._img_copy is not None else self.workspace.img
-
-        saved_color_results = getattr(self.results, "color_results", None)
-        saved_color_image = getattr(self.results, "color_image", None)
-
+        # Update effective dilation factor
         if dilation_factor is not None:
             self.workspace.dilation_factor = dilation_factor
 
-        self.results = analyze_fruits_morphology(
-            # Image
-            img=annotation_source,
-            annotate=self._annotate,
-            path=self.input_path,
-            mask=self.workspace.mask_fruit,
-            locule_mask=self.workspace.active_mask,
-            contours=self.workspace.contours,
-            fruit_locule_map=self.workspace.fruit_locule_map,
-            # Size reference and image metadata
+        # Execute morphology analysis
+        self.results = run_morphology_analysis(
+            workspace=self.workspace,
+            input_path=self.input_path,
             px_per_cm=self.px_per_cm,
-            img_name=self.workspace.img_name,
             label_text=self.label_text,
-            # Fruit contour
+            annotated_img=self._img_copy,
+            previous_results=self.results,
+            annotate=self._annotate,
+            # Morphology
             contour_mode=contour_mode,
             epsilon=epsilon,
-            # Filter locules
             min_locule_area=min_locule_area,
             max_locule_area=max_locule_area,
-            # Pericarp thickness
             num_rays=num_rays,
-            # Internal pericarp contour
-            dilation_factor=self.workspace.dilation_factor,
-            img_shape=self.workspace.img_shape,
-            # Plot annotated image
+            analyze_internal=analyze_internal,
+            # Plot
             plot=plot,
             plot_size=plot_size,
-            # Label
+            # Labels
             text_color=font_color,
             label_position=label_position,
             font_scale=font_size,
             font_thickness=font_thickness,
             label_background_color=label_color,
-            # Contours color and thickness (width)
+            # Contours
             pericarp_ext_color=pericarp_ext_color,
             pericarp_ext_thickness=pericarp_ext_thickness,
-            centroid_locule_thickness=centroid_locule_thickness,
-            centroid_fruit_thickness=centroid_fruit_thickness,
             pericarp_int_color=pericarp_int_color,
             pericarp_int_thickness=pericarp_int_thickness,
-            centroid_locule_color=centroid_locule_color,
-            centroid_fruit_color=centroid_fruit_color,
             locule_color=locule_color,
             locule_thickness=locule_thickness,
-            # Extra
-            analyze_internal=analyze_internal,
+            # Centroids
+            centroid_fruit_color=centroid_fruit_color,
+            centroid_fruit_thickness=centroid_fruit_thickness,
+            centroid_locule_color=centroid_locule_color,
+            centroid_locule_thickness=centroid_locule_thickness,
         )
 
-        if saved_color_results is not None:
-            self.results.color_results = saved_color_results
-
-        if saved_color_image is not None:
-            self.results.color_image = saved_color_image
-
+        # Record analysis parameters
         if self._record_analysis_parameters_saved:
             self._parameters.record_morphology(locals(), dilation_factor=self.workspace.dilation_factor)
 
-        self.results.morphology_results = pd.DataFrame(self.results.morphology_results)
-
         if display_table:
             return self.results.morphology_results
-
 
     ##########################################################################################
     #                                     COLOR ANALYSIS
@@ -963,20 +923,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             detected.
         """
 
-        # Validation
-        if self.workspace.mask_fruit is None:
-            raise ValueError("No mask available. Run generate_fruit_mask() first.")
-        if self.workspace.contours is None:
-            raise ValueError("No contours available. Run detect_fruits() first.")
-        if self.workspace.fruit_locule_map is None:
-            raise ValueError(
-                "No fruit-locule mapping available. Run detect_fruits() first."
-            )
-
-        if not self.workspace.fruit_locule_map:
-            raise ValueError(
-                "No fruits detected. Make sure detect_fruits() found valid fruit contours before calling analyze_color()."
-            )
+        validate_analysis_inputs(self.workspace)
 
         if self.label_text is None:
             self.label_text = "No detected"
@@ -987,10 +934,8 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         if self._record_analysis_parameters_saved:
             self._parameters.record_color(locals(), dilation_factor=self.workspace.dilation_factor)
 
-        # Initialize results when no previous analysis is available
         if self.results is None:
-            self.results = ResultsImage(
-                res_img=None, path=self.input_path)
+            self.results = ResultsImage(res_img=None, path=self.input_path)
 
         # use locule mask if available, otherwise use fruit mask
         if self.workspace.mask_locules is not None:
