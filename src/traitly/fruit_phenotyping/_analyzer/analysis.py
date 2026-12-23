@@ -1,3 +1,5 @@
+# traitly/fruit_phenotyping/_analyzer/analysis
+
 """Coordinate fruit analysis execution."""
 
 from typing import Optional
@@ -14,6 +16,7 @@ from ..color_analysis import analyze_all_fruits_color, get_fruit_color_histogram
 from ..visualization.config import VisualizationConfig
 from ..visualization.annotations import annotate_all_fruits
 from ..color_analysis import get_single_fruit_masks
+from ..metadata import ImageMetadata
 
 def validate_analysis_inputs(
     workspace: AnalysisWorkspace) -> None:
@@ -109,6 +112,16 @@ def run_color_analysis(
     # Store internal cavity contours for annotation
     inner_contours = {} if annotate else None
 
+    # Prepare image metadata
+    img_height, img_width = workspace.img.shape[:2]
+
+    image_record = ImageMetadata(
+        image_name=workspace.img_name,
+        label=label_text,
+        width_px=img_width,
+        height_px=img_height).to_dict()
+
+    # Extract color histograms
     if get_color_histogram:
         color_results = get_fruit_color_histograms(
             img=workspace.img,
@@ -121,9 +134,12 @@ def run_color_analysis(
             color_space=color_space,
             renumber=True,
             normalize=False,
-            dark_threshold=dark_thresh)
+            dark_threshold=dark_thresh,
+        )
 
-        results.color_results = pd.DataFrame(color_results)
+        records = [{**image_record, **row,} for row in color_results]
+
+    # Extract color statistics
     else:
         color_results = analyze_all_fruits_color(
             img=workspace.img,
@@ -138,15 +154,18 @@ def run_color_analysis(
             dark_threshold=dark_thresh,
             inner_contours=inner_contours)
 
-        df = pd.concat(
-            {fruit_id: pd.DataFrame(tissues).T for fruit_id, tissues in color_results.items()},
-            names=["fruit_id", "tissue"]).reset_index()
+        records = []
 
-        df.insert(0, "image_name", workspace.img_name)
-        df.insert(1, "label", label_text)
+        for fruit_id, tissues in color_results.items():
+            for tissue_name, features in tissues.items():
+                records.append({
+                    **image_record,
+                    "fruit_id": fruit_id,
+                    "tissue": tissue_name,
+                    **features})
 
-        results.color_results = df
-
+    # Build color results table
+    results.color_results = pd.DataFrame(records)
     results.color_image = None
 
     if annotate:

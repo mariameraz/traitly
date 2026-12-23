@@ -55,7 +55,13 @@ def test_color_results(case, tmp_path):
 
     current = pd.read_csv(current_path)
 
-    assert_frame_equal(baseline, current, check_exact=True)
+    new_columns = ["image_width_px", "image_height_px"]
+
+    # Verify that only the expected columns were added
+    assert set(current.columns) - set(baseline.columns) == set(new_columns)
+
+    # Compare the original color measurements
+    assert_frame_equal(baseline, current.drop(columns=new_columns), check_exact=True)
 
 
 def test_histogram_matches_color_mean():

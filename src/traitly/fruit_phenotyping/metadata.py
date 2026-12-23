@@ -14,7 +14,7 @@ class ImageMetadata:
         """Return image metadata as a flat dictionary."""
         return {
             'image_name': self.image_name,
-            'label': self.label,
             'image_width_px': self.width_px,
             'image_height_px': self.height_px,
+            'label': self.label,
         }
