@@ -15,11 +15,11 @@ from .worker import iter_image_results
 from ..utils.batch import (
     _setup_batch,
     _print_batch_header,
-    _config_from_json,
     _build_session_lines,
     _build_error_report)
-from ..utils.environment import get_package_versions
 
+from ..utils.environment import get_package_versions
+from ..utils.manage_params import resolve_config
 
 class BatchAnalyzer:
     """Process multiple images using a configurable analyzer."""
@@ -44,18 +44,17 @@ class BatchAnalyzer:
         self,
         *,
         config=None,
-        json_path=None,
         analysis_options=None,
         output_path=None,
         num_cores=1,
         save_images=True,
-        verbose=True):
+        verbose=True) -> None:
         """Prepare and execute a batch analysis."""
 
-        has_session = bool(json_path)
-        config = copy.deepcopy(config) if config else {}
+        has_session = isinstance(config, (str, os.PathLike))
+        json_path = os.fspath(config) if has_session else None
 
-        _config_from_json(json_path, config)
+        config = resolve_config(config)
 
         analysis_options = copy.deepcopy(analysis_options or {})
 
@@ -65,14 +64,14 @@ class BatchAnalyzer:
         if prepare_config is not None:
             config = prepare_config(config, has_session=has_session)
 
-        return self._run_prepared(
-            config=config,
-            json_path=json_path,
-            analysis_options=analysis_options,
-            output_path=output_path,
-            num_cores=num_cores,
-            save_images=save_images,
-            verbose=verbose)
+        self._run_prepared(
+                config=config,
+                json_path=json_path,
+                analysis_options=analysis_options,
+                output_path=output_path,
+                num_cores=num_cores,
+                save_images=save_images,
+                verbose=verbose)
 
     def _run_prepared(
         self,
@@ -83,7 +82,7 @@ class BatchAnalyzer:
         output_path,
         num_cores,
         save_images,
-        verbose):
+        verbose) -> None:
 
         (folder_path, self.output_path, num_cores, num_cores_message, img_paths) = _setup_batch(
             is_directory=os.path.isdir(self.input_path),
@@ -123,11 +122,7 @@ class BatchAnalyzer:
 
         except Exception as e:
 
-            mp_errors = (
-                "spawn",
-                "fork",
-                "bootstrapping",
-                "CUDA")
+            mp_errors = ("spawn", "fork", "bootstrapping", "CUDA")
 
             if num_cores == 1 or not any(
                 msg in str(e) for msg in mp_errors):
@@ -160,7 +155,6 @@ class BatchAnalyzer:
             print(f"    > Annotated images saved: {self.saved_images}")
             print(f"    > Results folder: {self.output_path}")
 
-        return self.tables
 
     def _collect_results(
         self,

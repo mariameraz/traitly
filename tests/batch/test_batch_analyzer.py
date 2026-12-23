@@ -71,20 +71,22 @@ def test_save_images_does_not_change_results(
     with_images = tmp_path / "with_images"
     without_images = tmp_path / "without_images"
 
-    results_a = batch.run(
+    batch.run(
         config=config,
         output_path=with_images,
         save_images=True,
         verbose=False)
 
+    results_a = batch.tables.copy()
+
     assert not batch.errors
 
-    results_b = batch.run(
+    batch.run(
         config=config,
         output_path=without_images,
         save_images=False,
         verbose=False)
-
+    results_b = batch.tables.copy()
     assert not batch.errors
 
     for name in ("morphology_results", "color_results"):
