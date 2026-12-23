@@ -23,7 +23,6 @@ matplotlib.use("Agg")  # headless backend, no windows popping up during tests
 # ============================================================================
 from traitly.fruit_phenotyping import FruitInternalAnalyzer
 import traitly.fruit_phenotyping.internal_analysis as internal_analysis_mod
-from traitly.fruit_phenotyping.internal_analysis import _process_internal_image_worker
 import traitly.fruit_phenotyping._analyzer.base as base_mod
 import traitly.fruit_phenotyping.visualization.detections as detections
 from traitly.fruit_phenotyping._analyzer.label import LabelInfo
@@ -286,24 +285,6 @@ class TestColorOnlyPath:
         c.analyze_color(plot=False, display_table=False, tissue="OUTER_PERICARP", color_space="rgb")
         c.results.save_all(output_path=tmp_path, base_name="color_only")
         assert (tmp_path / "color_only_color_results.csv").exists()
-
-class TestWorkerException:
-    def test_worker_returns_error_tuple_on_bad_path(self):
-        result = _process_internal_image_worker(
-            img_path="nonexistent_img_999.jpg",
-            config={},
-            analyze_morphology=True,
-            analyze_color=True,
-        )
-        df_morph, df_color, error_dict, n_fruits, annotated_img, filename, elapsed = result
-        assert df_morph is None
-        assert df_color is None
-        assert error_dict["filename"] == "nonexistent_img_999.jpg"
-        assert error_dict["status"].startswith("Error:")
-        assert n_fruits == 0
-        assert annotated_img is None
-        assert filename == "nonexistent_img_999.jpg"
-        assert elapsed >= 0
 
 class TestLoadImageNoInputPath:
     def test_raises_when_input_path_none(self):

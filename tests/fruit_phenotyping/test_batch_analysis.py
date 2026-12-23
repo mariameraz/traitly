@@ -1,29 +1,18 @@
 # tests/fruit_phenotyping/test_batch_analysis.py
-#
-# ============================================================================
-# STANDARD LIBRARY
-# ============================================================================
+
 import os
 from pathlib import Path
 import shutil
-# ============================================================================
-# THIRD-PARTY
-# ============================================================================
+
 import pytest
 import pandas as pd
 
-# ============================================================================
-# INTERNAL
-# ============================================================================
-
-# Paths ############################################################################
 from traitly.fruit_phenotyping import FruitExternalAnalyzer, FruitInternalAnalyzer
 data_dir = Path(__file__).parent.parent / "data"
 
 external_folder_blue = data_dir / "external" / "blue_bg"
 external_folder_white =  data_dir / "external" / "white_bg"
 internal_folder = data_dir / "internal"
-####################################################################################
 
 def get_input_images(folder: Path) -> list:
     images = list(folder.glob("*.jpg")) + list(folder.glob("*.png"))

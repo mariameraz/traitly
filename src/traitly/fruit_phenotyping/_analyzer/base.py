@@ -2,6 +2,7 @@
 # STANDARD LIBRARY
 # ============================================================================
 import os
+import copy
 import warnings
 from pathlib import Path
 from typing import Optional, Tuple
@@ -27,6 +28,8 @@ from ..visualization.detections import plot_detections
 from ...utils.basic_functions import detect_img_name, load_img
 from ...utils import _save_parameters
 from ...utils.validation import _validate_color_image, _validate_img_suffix, _validate_path_exists
+from traitly.batch.structures import ImageAnalysisResult
+
 
 class _BaseFruitAnalyzer:
     """
@@ -35,6 +38,7 @@ class _BaseFruitAnalyzer:
     Save all the process outputs (image, mask, contour maps) in :attr:`workspace`, and
     each method here also read results from the previous step.
     """
+    _parameters_cls = FruitAnalyzerParameters
 
     def __init__(self, path: str) -> None:
         self.input_path = os.path.abspath(path)
@@ -42,7 +46,7 @@ class _BaseFruitAnalyzer:
         self._is_directory = os.path.isdir(self.input_path)
 
         self.workspace = AnalysisWorkspace()
-        self._parameters = FruitAnalyzerParameters()
+        self._parameters = self._parameters_cls()
         self._record_analysis_parameters_saved = True
         self._annotate = True
 
@@ -447,3 +451,46 @@ class _BaseFruitAnalyzer:
             sample_size=sample_size, plot_size=plot_size)
 
         return None
+
+    def process_batch_image(
+        self,
+        *,
+        config=None,
+        annotate: bool = True,
+        analyze_morphology: bool = True,
+        analyze_color: bool = True,) -> ImageAnalysisResult:
+        """Adapt fruit analysis results to the general batch interface."""
+
+        if not analyze_morphology and not analyze_color:
+            raise ValueError("At least one analysis must be enabled.")
+
+        previous_annotate = self._annotate
+        previous_record = self._record_analysis_parameters_saved
+
+        self._annotate = annotate
+        self._record_analysis_parameters_saved = False
+
+        try:
+            (df_morph, df_color, error, n_fruits, annotated_img) = self.process_single_file(
+                config=config,
+                analyze_morphology=analyze_morphology,
+                analyze_color=analyze_color,
+                save_image=False)
+
+            tables = {}
+
+            if df_morph is not None:
+                tables["morphology_results"] = df_morph
+
+            if df_color is not None:
+                tables["color_results"] = df_color
+
+            return ImageAnalysisResult(
+                tables=tables,
+                counts={"fruits": n_fruits},
+                annotated_image=annotated_img if annotate else None,
+                error=error["status"] if error else None)
+
+        finally:
+            self._annotate = previous_annotate
+            self._record_analysis_parameters_saved = previous_record

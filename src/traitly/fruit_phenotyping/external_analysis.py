@@ -18,12 +18,6 @@ import numpy as np
 # Internal
 from ._analyzer.base import _BaseFruitAnalyzer
 from ._analyzer.segmentation import print_detection_summary
-from ..utils.batch import (
-    _setup_batch,
-    _print_batch_header,
-    _run_fruit_batch_loop,
-    _save_fruit_batch_results,
-    _config_from_json)
 
 from ._analyzer.analysis import (
     validate_analysis_inputs,
@@ -31,7 +25,8 @@ from ._analyzer.analysis import (
     run_color_analysis, run_single_fruit_masks)
 
 from ._analyzer.pipeline import run_image_pipeline
-
+from .analysis_parameters import ExternalFruitAnalyzerParameters, sanitize_external_config
+from ._analyzer.deprecated import legacy_analyze_folder
 #############
 # Get logs  #
 #############
@@ -111,6 +106,7 @@ class FruitExternalAnalyzer(_BaseFruitAnalyzer):
     path : str
         Path to an image file or a folder containing images.
     """
+    _parameters_cls = ExternalFruitAnalyzerParameters
 
     def __init__(self, path: str):
         super().__init__(path)
@@ -525,82 +521,6 @@ class FruitExternalAnalyzer(_BaseFruitAnalyzer):
             save_image=save_image,
             output_path=output_path)
 
-    ##########################################################################################
-    # Config sanitizer, strips all internal-only keys before calling the parent pipeline
-    ##########################################################################################
-
-    # Entire config sections that don't exist in the external pipeline
-    _INTERNAL_ONLY_SECTIONS = (
-        "enhance_locule_contrast_params",
-        "generate_locule_mask_params",
-    )
-
-    # Individual keys inside sections that only exist in FruitInternalAnalyzer
-    _INTERNAL_ONLY_PARAMS = {
-        "detect_fruits_params": (
-            "min_locule_area",
-            "min_locule_per_fruit",
-            "locule_thickness",
-            "locule_color",
-            "pericarp_int_color",
-            "pericarp_int_thickness",
-            "dilation_factor",
-        ),
-        "analyze_morphology_params": (
-            "num_rays",
-            "min_locule_area",
-            "max_locule_area",
-            "pericarp_int_color",
-            "pericarp_int_thickness",
-            "locule_color",
-            "locule_thickness",
-            "centroid_locule_color",
-            "centroid_locule_thickness",
-            "centroid_fruit_color",
-            "centroid_fruit_thickness",
-            "analyze_internal",
-            "dilation_factor",
-        ),
-        "analyze_color_params": (
-            "tissue",
-            "locule_color",
-            "locule_thickness",
-            "pericarp_int_color",
-            "pericarp_int_thickness",
-            "dilation_factor",
-        ),
-    }
-
-    @classmethod
-    def _sanitize_config(cls, config: dict) -> dict:
-        """
-        Return a deep copy of ``config`` with all internal-only keys removed.
-
-        Strips pipeline sections and parameters that only exist in
-        :class:`~traitly.fruit_phenotyping.internal_analysis.FruitInternalAnalyzer`
-        and are not compatible with the external analysis pipeline, such as
-        locule segmentation and internal pericarp parameters.
-
-        Parameters
-        ----------
-        config : dict
-            Raw configuration dictionary, containing possibly internal-only
-            sections or parameter keys.
-
-        Returns
-        -------
-        dict
-            Deep copy of ``config`` with internal-only sections and keys removed,
-        safe to pass to :meth:`process_single_file` or :meth:`analyze_folder`.
-        """
-        cfg = copy.deepcopy(config)
-        for section in cls._INTERNAL_ONLY_SECTIONS:
-            cfg.pop(section, None)
-        for section, keys in cls._INTERNAL_ONLY_PARAMS.items():
-            if section in cfg and cfg[section]:
-                for k in keys:
-                    cfg[section].pop(k, None)
-        return cfg
 
     ##########################################################################################
     #                                     BATCH ANALYSIS
@@ -608,6 +528,24 @@ class FruitExternalAnalyzer(_BaseFruitAnalyzer):
     ##########################################################################################
     # Process all images in a folder
     ##########################################################################################
+    @classmethod
+    def _sanitize_config(cls, config: dict) -> dict:
+        return sanitize_external_config(config)
+
+    @classmethod
+    def prepare_batch_config(
+        cls,
+        config: dict,
+        *,
+        has_session: bool) -> dict:
+        """Prepare configuration for external batch analysis."""
+        config = sanitize_external_config(config)
+
+        if not has_session:
+            config.setdefault("find_label_params", {}).setdefault("detect_text", False)
+            config.setdefault("calibration_params", {}).setdefault("skip_yolo", False)
+
+        return config
 
     def analyze_folder(
         self,
@@ -673,11 +611,8 @@ class FruitExternalAnalyzer(_BaseFruitAnalyzer):
         """
         Process all images in the folder passed to :class:`FruitExternalAnalyzer`.
 
-        Collects images from the input folder, builds a configuration from
-        the provided parameters, sanitizes internal-only keys, and runs the
-        analysis pipeline on each image. Supports parallel processing via
-        ``num_cores``. Saves merged CSV results, a session report, and an
-        error report to ``output_path``.
+        ... deprecated:: 0.4.0
+            Use :class:`~traitly.batch.BatchAnalyzer` instead.
 
         Parameters
         ----------
@@ -769,184 +704,4 @@ class FruitExternalAnalyzer(_BaseFruitAnalyzer):
             If the instance was not initialized with a directory path, or if
             no valid images are found in the folder.
         """
-
-        # 1. Valdate analyze conditions first
-        if not analyze_color and not analyze_morphology:
-            raise ValueError(
-                "analyze_color=False and analyze_morphology=False.\n"
-                "analyze_folder() requires that at least one of them is True."
-            )
-
-        folder_path, output_path, num_cores, num_cores_message, img_paths = _setup_batch(
-            is_directory=self._is_directory,
-            input_path=self.input_path,
-            output_path=output_path,
-            num_cores=num_cores,
-        )
-
-        #  create config for internal analysis
-        has_session = bool(json_path) or bool(config)
-
-        config = copy.deepcopy(config) if config else {}
-        _config_from_json(json_path, config)
-
-        if not has_session:
-            config["find_label_params"] = {"detect_text": False}
-            config["calibration_params"] = {"skip_yolo": False}
-
-
-        def _apply(section: str, mapping: Dict):
-            overrides = {k: v for k, v in mapping.items() if v is not None}
-            if overrides:
-                config.setdefault(section, {})
-                config[section].update(overrides)
-
-        _apply("find_label_params", dict(
-            skip_qr=skip_qr, detect_text=detect_text,
-        ))
-
-        _apply("calibration_params", dict(
-            width_cm=width_cm, length_cm=length_cm, diameter_cm = diameter_cm,
-            skip_yolo=skip_yolo, confidence=confidence
-        ))
-
-        _apply("detect_color_checker_params", dict(
-            detect_color_checker=detect_color_checker
-        ))
-
-        _apply(
-            "generate_fruit_mask_params",
-            dict(
-                stamp=stamp, lower_hsv=lower_hsv, upper_hsv=upper_hsv,
-                n_iteration=n_iteration, kernel_blur=kernel_blur,
-                kernel_open=kernel_open, kernel_close=kernel_close,
-                canny_min=canny_min, canny_max=canny_max,
-                remove_roi=remove_roi, roi_expansion=roi_expansion,
-                background_color=background_color, fill_holes=fill_holes,
-                apply_convex_hull=apply_convex_hull, erosion_px = erosion_px
-            ),
-        )
-
-        _apply(
-            "detect_fruits_params",
-            dict(
-                min_fruit_area=min_fruit_area,
-                max_fruit_area=max_fruit_area,
-                min_fruit_circularity=min_fruit_circularity,
-                rescale_factor = rescale_factor,
-            ),
-        )
-        _apply(
-            "analyze_morphology_params",
-            dict(
-                contour_mode=contour_mode, epsilon=epsilon,
-                font_size=font_size, font_thickness=font_thickness,
-                font_color=font_color, label_position=label_position,
-                label_color=label_color, pericarp_ext_color=pericarp_ext_color,
-                pericarp_ext_thickness=pericarp_ext_thickness,
-            ),
-        )
-        _apply(
-            "analyze_color_params",
-            dict(
-                stat=stat,
-                color_space=color_space,
-                label_opacity=label_opacity,
-                get_color_histogram=get_color_histogram,
-            ),
-        )
-
-        # 3. Sanitize parameters
-        config = self._sanitize_config(config)
-
-        # 4. Sync to self._parameters for session report
-        for key in (
-            "load_image_params",
-            "find_label_params",
-            "calibration_params",
-            "generate_fruit_mask_params",
-            "detect_color_checker_params",
-            "detect_fruits_params",
-            "analyze_morphology_params",
-            "analyze_color_params",
-        ):
-            value = config.get(key)
-            if isinstance(value, dict) and value:
-                setattr(self._parameters, key, value)
-
-
-        # 4. Verbose header
-        session_start = datetime.now()
-
-        _print_batch_header(
-            folder_path = folder_path,
-            img_paths = img_paths,
-            num_cores = num_cores,
-            num_cores_message = num_cores_message,
-            verbose = verbose,
-            json_path = json_path,
-            extra_lines = [
-                f"    > analyze_morphology: {analyze_morphology}",
-                f"    > analyze_color: {analyze_color}",
-            ],
-        )
-
-        # 5. Process loop:
-        try:
-            all_morphology, all_color, errors, total_fruits, _ = _run_fruit_batch_loop(
-                img_paths=img_paths,
-                worker_fn=_process_external_image_worker,
-                num_cores=num_cores,
-                config=config,
-                analyze_morphology=analyze_morphology,
-                analyze_color=analyze_color,
-                output_path=output_path,
-                verbose=verbose,
-            )
-        except Exception as e:
-            if "spawn" in str(e) or "fork" in str(e) or "bootstrapping" in str(e) or "CUDA" in str(e):
-                if verbose:
-                    print("\n> Multiprocessing with CUDA failed (missing the required `if __name__ == '__main__':` block)")
-                    print("     - Falling back to single-core processing (num_cores=1)...\n")
-                all_morphology, all_color, errors, total_fruits, _ = _run_fruit_batch_loop(
-                img_paths=img_paths,
-                worker_fn=_process_external_image_worker,
-                num_cores=1,
-                config=config,
-                analyze_morphology=analyze_morphology,
-                analyze_color=analyze_color,
-                output_path=output_path,
-                verbose=verbose,
-            )
-            else:
-                raise
-
-        # 6. Save results
-        _save_fruit_batch_results(
-            all_morphology=all_morphology,
-            all_color=all_color,
-            errors=errors,
-            output_path=output_path,
-            folder_path=folder_path,
-            img_paths=img_paths,
-            total_fruits=total_fruits,
-            num_cores=num_cores,
-            analyze_morphology=analyze_morphology,
-            analyze_color=analyze_color,
-            json_path=json_path,
-            session_start=session_start,
-            parameters=self._parameters,
-            param_sections={
-                "LOAD_IMAGE": "load_image_params",
-                "FIND_LABEL": "find_label_params",
-                "CALIBRATION": "calibration_params",
-                "GENERATE_FRUIT_MASK": "generate_fruit_mask_params",
-                "DETECT_COLOR_CHECKER": "detect_color_checker_params",
-                "DETECT_FRUITS": "detect_fruits_params",
-                "ANALYZE_MORPHOLOGY": "analyze_morphology_params",
-                "ANALYZE_COLOR": "analyze_color_params",
-            },
-            verbose=verbose,
-        )
-
-        return None
+        legacy_analyze_folder(analyzer=self, params=locals(), include_internal_steps=False)

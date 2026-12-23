@@ -18,78 +18,18 @@ import pandas as pd
 
 # Internal
 from ._analyzer.base import _BaseFruitAnalyzer
-from .segmentation.mask import (
-    apply_contrast,
-    generate_l_channel_histogram,
-    generate_scatter_plot,
-    interactive_mask_editor)
-from ..utils.batch import (
-    _setup_batch,
-    _print_batch_header,
-    _run_fruit_batch_loop,
-    _save_fruit_batch_results,
-    _config_from_json)
+from .segmentation.mask import apply_contrast, generate_l_channel_histogram
 from ._analyzer.analysis import (
     validate_analysis_inputs, run_morphology_analysis, run_color_analysis, run_single_fruit_masks)
 from ._analyzer.segmentation import validate_locule_mask_inputs, build_locule_mask
 from ._analyzer.pipeline import run_image_pipeline
+from ._analyzer.deprecated import legacy_analyze_folder
 ##########################################################################################
 # Ignore warnings from torch
 ##########################################################################################
 warnings.filterwarnings("ignore", category=UserWarning, module="torch")
 warnings.filterwarnings("ignore", message="Using CPU")
 
-##########################################################################################
-# Worker function for parallel processing
-##########################################################################################
-
-def _process_internal_image_worker(
-    img_path: str,
-    config: Dict,
-    analyze_morphology: bool,
-    analyze_color: bool,
-    output_path: Optional[str] = None,
-) -> Tuple:
-    t0 = time.perf_counter()
-    try:
-        analyzer = FruitInternalAnalyzer(img_path)
-        analyzer.load_image(plot=False)
-        df_morphology, df_color, error_dict, n_fruits, annotated_img = (
-            analyzer.process_single_file(
-                config = config,
-                json_path = None,
-                analyze_morphology = analyze_morphology,
-                analyze_color = analyze_color,
-                save_image = False,
-                output_path = output_path,
-            )
-        )
-        elapsed = time.perf_counter() - t0
-        filename = os.path.basename(img_path)
-        return (
-            df_morphology,
-            df_color,
-            error_dict,
-            n_fruits,
-            annotated_img,
-            filename,
-            elapsed,
-        )
-    except Exception as e:
-        return (
-            None,
-            None,
-            {"filename": os.path.basename(img_path), "status": f"Error: {str(e)}"},
-            0,
-            None,
-            os.path.basename(img_path),
-            time.perf_counter() - t0,
-        )
-
-
-##########################################################################################
-# Initializig class
-##########################################################################################
 
 class FruitInternalAnalyzer(_BaseFruitAnalyzer):
     """
@@ -130,9 +70,7 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         self.workspace.l_transformed = value
 
     ##########################################################################################
-    #
     #                                   MASKS
-
     ##########################################################################################
     # OPTIONAL : Create a histogram to visualize pixel intensity for L channel
     ##########################################################################################
@@ -699,6 +637,9 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         """
         Run the full analysis pipeline on the already-loaded image.
 
+        ... deprecated:: 0.4.0
+            Use :class:`~traitly.batch.BatchAnalyzer` instead.
+
         Parameters
         ----------
         config : dict or None, optional
@@ -740,10 +681,6 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
             analyze_color=analyze_color,
             save_image=save_image,
             output_path=output_path)
-
-    ##########################################################################################
-    # Process all images in a folder
-    ##########################################################################################
 
     def analyze_folder(
         self,
@@ -831,179 +768,6 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         tissue: Optional[str] = None,
         color_space: Optional[str] = None,
         label_opacity: Optional[float] = None,
-        get_color_histogram: Optional[bool] = None,
-    ) -> None:
+        get_color_histogram: Optional[bool] = None) -> None:
 
-        # 1. Valdate analyze conditions first
-        if not analyze_color and not analyze_morphology:
-            raise ValueError(
-                "analyze_color=False and analyze_morphology=False.\n"
-                "analyze_folder() requires that at least one of them is True."
-            )
-
-        folder_path, output_path, num_cores, num_cores_message, img_paths = _setup_batch(
-            is_directory=self._is_directory,
-            input_path=self.input_path,
-            output_path=output_path,
-            num_cores=num_cores,
-        )
-
-        # 2. create config for internal analysis
-        config = copy.deepcopy(config) if config else {}
-
-        _config_from_json(json_path, config)
-
-        def _apply(section: str, mapping: Dict):
-            overrides = {k: v for k, v in mapping.items() if v is not None}
-            if overrides:
-                config.setdefault(section, {})
-                config[section].update(overrides)
-
-
-        _apply("find_label_params", dict(
-            skip_qr=skip_qr, detect_text=detect_text,
-        ))
-
-        _apply("calibration_params", dict(
-            width_cm=width_cm, length_cm=length_cm, skip_yolo=skip_yolo,
-            confidence=confidence, diameter_cm = diameter_cm,
-        ))
-
-        _apply("detect_color_checker_params", dict(
-            detect_color_checker=detect_color_checker
-        ))
-
-        _apply("generate_fruit_mask_params", dict(
-            stamp=stamp, lower_hsv=lower_hsv, upper_hsv=upper_hsv,
-            n_iteration=n_iteration, kernel_blur=kernel_blur, kernel_open=kernel_open,
-            kernel_close=kernel_close, canny_min=canny_min, canny_max=canny_max,
-            remove_roi=remove_roi, roi_expansion=roi_expansion,
-            background_color=background_color, fill_holes=fill_holes,
-            apply_convex_hull=apply_convex_hull, erosion_px=erosion_px,
-        ))
-        _apply("enhance_locule_contrast_params", dict(
-            contrast_method=contrast_method, gamma=gamma, gain=gain,
-            cutoff=cutoff, c=c, kernel_blur=kernel_blur_contrast,
-            clip_limit=clip_limit, tile_grid_size=tile_grid_size,
-        ))
-        _apply("generate_locule_mask_params", dict(
-            thresh_min=thresh_min,
-            min_fruit_area=min_fruit_area_locule, kernel_close=kernel_close_locule,
-            kernel_open=kernel_open_locule, invert_locule=invert_locule,
-        ))
-        _apply("detect_fruits_params", dict(
-            min_fruit_area=min_fruit_area, max_fruit_area=max_fruit_area,
-            min_fruit_circularity=min_fruit_circularity, rescale_factor = rescale_factor,
-            min_locule_area=min_locule_area, min_locule_per_fruit=min_locule_per_fruit,
-        ))
-        _apply("analyze_morphology_params", dict(
-            contour_mode=contour_mode, epsilon=epsilon,
-            min_locule_area=min_locule_area_morph, max_locule_area=max_locule_area,
-            num_rays=num_rays,
-            font_size=font_size, font_thickness=font_thickness, font_color=font_color,
-            label_position=label_position, label_color=label_color,
-            pericarp_ext_color=pericarp_ext_color, pericarp_ext_thickness=pericarp_ext_thickness,
-            centroid_fruit_color=centroid_fruit_color, centroid_fruit_thickness=centroid_fruit_thickness,
-            pericarp_int_color=pericarp_int_color, pericarp_int_thickness=pericarp_int_thickness,
-            locule_color=locule_color, locule_thickness=locule_thickness,
-            centroid_locule_color=centroid_locule_color, centroid_locule_thickness=centroid_locule_thickness,
-            dilation_factor=dilation_factor,
-        ))
-        _apply("analyze_color_params", dict(
-            stat=stat, tissue=tissue, color_space=color_space,
-            label_opacity=label_opacity, get_color_histogram=get_color_histogram,
-            dilation_factor=dilation_factor,
-            pericarp_int_color=pericarp_int_color, pericarp_int_thickness=pericarp_int_thickness,
-        ))
-
-        # 3. Syncronize config to self._parameters for the session report
-        for key in (
-            "load_image_params",
-            "find_label_params", "calibration_params",
-            "detect_color_checker_params",
-            "generate_fruit_mask_params",
-            "enhance_locule_contrast_params", "generate_locule_mask_params",
-            "detect_fruits_params", "analyze_morphology_params", "analyze_color_params",
-        ):
-            if key in config and config[key]:
-                setattr(self._parameters, key, config[key])
-
-        # 4. Verbose header
-        session_start = datetime.now()
-
-        _print_batch_header(
-            folder_path = folder_path,
-            img_paths = img_paths,
-            num_cores = num_cores,
-            num_cores_message = num_cores_message,
-            verbose = verbose,
-            json_path = json_path,
-            extra_lines = [
-                f"    > analyze_morphology: {analyze_morphology}",
-                f"    > analyze_color: {analyze_color}",
-            ],
-        )
-
-        # 5. Process loop:
-        try:
-            all_morphology, all_color, errors, total_fruits, _ = _run_fruit_batch_loop(
-                img_paths=img_paths,
-                worker_fn=_process_internal_image_worker,
-                num_cores=num_cores,
-                config=config,
-                analyze_morphology=analyze_morphology,
-                analyze_color=analyze_color,
-                output_path=output_path,
-                verbose=verbose,
-            )
-        except Exception as e:
-            if "spawn" in str(e) or "fork" in str(e) or "bootstrapping" in str(e) or "CUDA" in str(e):
-                if verbose:
-                    print("\n> Multiprocessing with CUDA failed (missing the required `if __name__ == '__main__':` block)")
-                    print("     - Falling back to single-core processing (num_cores=1)...\n")
-
-                all_morphology, all_color, errors, total_fruits, _ = _run_fruit_batch_loop(
-                    img_paths=img_paths,
-                    worker_fn=_process_internal_image_worker,
-                    num_cores=1, # 'deactivate' multiprocessing
-                    config=config,
-                    analyze_morphology=analyze_morphology,
-                    analyze_color=analyze_color,
-                    output_path=output_path,
-                    verbose=verbose,
-                )
-            else:
-                raise
-
-        # 6. Save results
-        _save_fruit_batch_results(
-            all_morphology=all_morphology,
-            all_color=all_color,
-            errors=errors,
-            output_path=output_path,
-            folder_path=folder_path,
-            img_paths=img_paths,
-            total_fruits=total_fruits,
-            num_cores=num_cores,
-            analyze_morphology=analyze_morphology,
-            analyze_color=analyze_color,
-            json_path=json_path,
-            session_start=session_start,
-            parameters=self._parameters,
-            param_sections={
-                "LOAD_IMAGE": "load_image_params",
-                "FIND_LABEL": "find_label_params",
-                "CALIBRATION": "calibration_params",
-                "SETUP_MEASUREMENTS": "setup_measurements_params",
-                "DETECT_COLOR_CHECKER": "detect_color_checker_params",
-                "GENERATE_FRUIT_MASK": "generate_fruit_mask_params",
-                "ENHANCE_LOCULE_CONTRAST": "enhance_locule_contrast_params",
-                "GENERATE_LOCULE_MASK": "generate_locule_mask_params",
-                "DETECT_FRUITS": "detect_fruits_params",
-                "ANALYZE_MORPHOLOGY": "analyze_morphology_params",
-                "ANALYZE_COLOR": "analyze_color_params",
-            },
-            verbose=verbose,
-        )
-
-        return None
+        legacy_analyze_folder(analyzer=self, params=locals(), include_internal_steps=True)

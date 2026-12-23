@@ -1,9 +1,13 @@
+import pytest
 import cv2
 import numpy as np
 import pandas as pd
+from pandas.testing import assert_frame_equal
 
+from traitly.batch import BatchAnalyzer
+from traitly.fruit_phenotyping import FruitExternalAnalyzer
 from traitly.batch import BatchAnalyzer, ImageAnalysisResult
-
+from traitly.fruit_phenotyping.analysis_parameters import ExternalFruitAnalyzerParameters
 
 class DummyAnalyzer:
 
@@ -48,3 +52,50 @@ def test_general_batch_analyzer(tmp_path):
     assert (results_dir / "example_results.csv").exists()
     assert (results_dir / "session_report.txt").exists()
     assert not list(results_dir.glob("*_processed.jpg"))
+
+
+def test_save_images_does_not_change_results(
+    external_folder_blue, tmp_path):
+
+    config = {
+        "generate_fruit_mask_params": {
+            "background_color": "blue"},
+        "calibration_params": {
+            "skip_yolo": True},
+        }
+
+    batch = BatchAnalyzer(
+        path=external_folder_blue,
+        analyzer_cls=FruitExternalAnalyzer)
+
+    with_images = tmp_path / "with_images"
+    without_images = tmp_path / "without_images"
+
+    results_a = batch.run(
+        config=config,
+        output_path=with_images,
+        save_images=True,
+        verbose=False)
+
+    assert not batch.errors
+
+    results_b = batch.run(
+        config=config,
+        output_path=without_images,
+        save_images=False,
+        verbose=False)
+
+    assert not batch.errors
+
+    for name in ("morphology_results", "color_results"):
+        assert_frame_equal(results_a[name], results_b[name], check_exact=True)
+
+    assert list(with_images.glob("*_processed.jpg"))
+    assert not list(without_images.glob("*_processed.jpg"))
+
+def test_external_parameter_sections():
+    params = ExternalFruitAnalyzerParameters()
+    config = params.to_dict()
+
+    assert "enhance_locule_contrast_params" not in config
+    assert "generate_locule_mask_params" not in config

@@ -5,6 +5,11 @@ import warnings
 import pytest
 from traitly.fruit_phenotyping import FruitInternalAnalyzer
 
+@pytest.fixture
+def external_folder_blue():
+    data_dir = Path(__file__).parent / "data"
+    return data_dir / "external" / "blue_bg"
+
 DATA_DIR = Path(__file__).parent / "data"
 valid_img = DATA_DIR / "internal" / "img_test_1.jpg"
 

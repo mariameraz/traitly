@@ -1,8 +1,68 @@
 # traitly/fruit_phenotyping/analysis_parameters.py
 from typing import Dict, Any, Optional
 from dataclasses import dataclass, field
+from copy import deepcopy
 
 from traitly.utils.session_report import AnalysisParameters
+
+# Entire config sections that don't exist in the external pipeline
+_INTERNAL_ONLY_SECTIONS = (
+    "enhance_locule_contrast_params",
+    "generate_locule_mask_params",
+)
+
+# Individual keys inside sections that only exist in FruitInternalAnalyzer
+_INTERNAL_ONLY_PARAMS = {
+    "detect_fruits_params": (
+        "min_locule_area",
+        "min_locule_per_fruit",
+        "locule_thickness",
+        "locule_color",
+        "pericarp_int_color",
+        "pericarp_int_thickness",
+        "dilation_factor",
+    ),
+    "analyze_morphology_params": (
+        "num_rays",
+        "min_locule_area",
+        "max_locule_area",
+        "pericarp_int_color",
+        "pericarp_int_thickness",
+        "locule_color",
+        "locule_thickness",
+        "centroid_locule_color",
+        "centroid_locule_thickness",
+        "centroid_fruit_color",
+        "centroid_fruit_thickness",
+        "analyze_internal",
+        "dilation_factor",
+    ),
+    "analyze_color_params": (
+        "tissue",
+        "locule_color",
+        "locule_thickness",
+        "pericarp_int_color",
+        "pericarp_int_thickness",
+        "dilation_factor",
+    ),
+}
+
+def sanitize_external_config(
+    config: Dict[str, Any]) -> Dict[str, Any]:
+    """Remove parameters exclusive to internal fruit analysis."""
+    config = deepcopy(config)
+
+    for section in _INTERNAL_ONLY_SECTIONS:
+        config.pop(section, None)
+
+    for section, excluded_keys in _INTERNAL_ONLY_PARAMS.items():
+        section_params = config.get(section)
+
+        if section_params is not None:
+            for key in excluded_keys:
+                section_params.pop(key, None)
+
+    return config
 
 @dataclass
 class FruitAnalyzerParameters(AnalysisParameters):
@@ -16,6 +76,8 @@ class FruitAnalyzerParameters(AnalysisParameters):
     detect_fruits_params: Dict[str, Any] = field(default_factory=dict)
     analyze_morphology_params: Dict[str, Any] = field(default_factory=dict)
     analyze_color_params: Dict[str, Any] = field(default_factory=dict)
+
+    _excluded_params = {}
 
     def _get_sections(self) -> Dict[str, Any]:
         return {
@@ -61,12 +123,13 @@ class FruitAnalyzerParameters(AnalysisParameters):
             "centroid_locule_thickness",
             "analyze_internal")
 
-        metadata = {key: params[key] for key in keys}
+        metadata = self._select_params(params, "analyze_morphology_params", keys)
 
         if metadata["contour_mode"] != "approx":
             metadata["epsilon"] = None
 
-        metadata["dilation_factor"] = dilation_factor
+        if "dilation_factor" not in self._excluded_params.get("analyze_morphology_params", ()):
+            metadata["dilation_factor"] = dilation_factor
 
         self.analyze_morphology_params = metadata
 
@@ -96,8 +159,9 @@ class FruitAnalyzerParameters(AnalysisParameters):
             "get_color_histogram",
             "dark_thresh")
 
-        metadata = {key: params[key] for key in keys}
-        metadata["dilation_factor"] = dilation_factor
+        metadata = self._select_params(params, "analyze_color_params", keys)
+        if "dilation_factor" not in self._excluded_params.get("analyze_color_params", ()):
+            metadata["dilation_factor"] = dilation_factor
 
         self.analyze_color_params = metadata
 
@@ -199,4 +263,24 @@ class FruitAnalyzerParameters(AnalysisParameters):
             "min_locule_per_fruit",
             "rescale_factor")
 
-        self.detect_fruits_params = {key: params[key] for key in keys}
+        self.detect_fruits_params = self._select_params(params, "detect_fruits_params", keys)
+
+    def _select_params(self, params, section, keys):
+        """Select parameters applicable to the analyzer."""
+        excluded = self._excluded_params.get(section, ())
+        return {key: params[key] for key in keys if key not in excluded}
+
+@dataclass
+class ExternalFruitAnalyzerParameters(FruitAnalyzerParameters):
+    """Parameters for external fruit analysis."""
+    _excluded_params = _INTERNAL_ONLY_PARAMS
+
+    def _get_sections(self):
+        return {
+            title: params
+            for title, params in super()._get_sections().items()
+            if f"{title.lower()}_params"
+            not in _INTERNAL_ONLY_SECTIONS}
+
+    def to_dict(self):
+        return sanitize_external_config(super().to_dict())
