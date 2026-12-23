@@ -35,12 +35,17 @@ TRANSFORMED_TRAITS = [
 def assert_morphology_results_equal(baseline, current):
     """
     Compare morphology results independently of column order,
-    allowing additional image metadata.
+    allowing additional image metadata and minor numerical differences across platforms.
     """
     assert current.columns.is_unique
     assert set(current.columns) == (set(baseline.columns) | NEW_METADATA)
 
-    assert_frame_equal(baseline, current.loc[:, baseline.columns], check_exact=True)
+    current = current.loc[:, baseline.columns]
+    float_cols = baseline.select_dtypes(include="floating").columns
+    other_cols = baseline.columns.difference(float_cols, sort=False)
+
+    assert_frame_equal(baseline[other_cols], current[other_cols], check_exact=True)
+    assert_frame_equal(baseline[float_cols], current[float_cols], check_exact=False, rtol=1e-6, atol=1e-8)
 
 
 @pytest.fixture(scope="module")

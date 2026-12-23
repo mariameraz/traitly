@@ -52,17 +52,25 @@ def test_color_results(case, tmp_path):
     prefix = "old" if case == "external" else "reference_v2"
 
     baseline = pd.read_csv(BASE_DIR / f"{prefix}_{case}_color_results.csv")
-
     current = pd.read_csv(current_path)
 
-    new_columns = ["image_width_px", "image_height_px"]
+    new_columns = {"image_width_px", "image_height_px"}
 
-    # Verify that only the expected columns were added
-    assert set(current.columns) - set(baseline.columns) == set(new_columns)
+    # Verify the expected columns
+    assert current.columns.is_unique
+    assert set(current.columns) == set(baseline.columns) | new_columns
 
-    # Compare the original color measurements
-    assert_frame_equal(baseline, current.drop(columns=new_columns), check_exact=True)
+    current = current.loc[:, baseline.columns]
 
+    # Separate floating-point and other columns
+    float_cols = baseline.select_dtypes(include="floating").columns
+    other_cols = baseline.columns.difference(float_cols, sort=False)
+
+    # Exact comparison of non-floating-point values
+    assert_frame_equal(baseline[other_cols], current[other_cols], check_exact=True)
+
+    # Allow minor numerical differences across platforms
+    assert_frame_equal(baseline[float_cols], current[float_cols], check_exact=False, rtol=1e-6, atol=1e-8)
 
 def test_histogram_matches_color_mean():
     statistics = generate_color_results("internal")
