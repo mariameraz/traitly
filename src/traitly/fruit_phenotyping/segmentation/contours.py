@@ -139,63 +139,51 @@ def get_internal_pericarp_contour(
         for c in shifted:
             cv2.drawContours(roi_mask, [c], -1, 255, -1)
 
+        # Get the average area of all locule
         areas = [cv2.contourArea(contours[i]) for i in locules]
-
-        radius_float = np.sqrt(np.mean(areas) / np.pi) * dilation_factor
-
-        mean_radius = int(radius_float)
-        mean_radius = max(mean_radius, 3)
-
-        print(f"Debbuging: {fruit_id}")
-        print(f"Locule areas: {areas}")
-        print(f"Radius before int: {radius_float:.17g}")
-        print(f"Mean radius: {mean_radius}")
-        print(f"ROI pixels: {np.count_nonzero(roi_mask)}")
+        mean_radius = int(np.sqrt(np.mean(areas) / np.pi) * dilation_factor)# and scale it by the dilation factor
+        mean_radius = max(mean_radius, 3) # Ensure min value is at least 3
 
         kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (mean_radius * 2 + 1,) * 2)
-
-        print(f"Kernel shape: {kernel.shape}")
-        print(f"Kernel sum: {kernel.sum()}")
-
         dilated = cv2.dilate(roi_mask, kernel, iterations=2)
-
-        print(f"Dilated pixels: {np.count_nonzero(dilated)}")
-
-        print("OpenCV version:", cv2.__version__)
-        print("IPP enabled:", cv2.ipp.useIPP())
-        print("Optimizations enabled:", cv2.useOptimized())
 
         dist = cv2.distanceTransform(dilated, cv2.DIST_L2, 5)
         thresh = dist[roi_mask > 0].min()
 
-        near = np.abs(dist - thresh) <= 1e-3
-        values, counts = np.unique(dist[near], return_counts=True)
-        print("Distances near threshold:")
+        # temporal tests to compare IPP implementations
+        original_ipp = cv2.ipp.useIPP()
+        try:
+            cv2.ipp.setUseIPP(False)
+            dist_no_ipp = cv2.distanceTransform(dilated, cv2.DIST_L2, 5)
+            thresh_no_ipp = dist_no_ipp[roi_mask > 0].min()
 
-        for value, count in zip(values, counts):
-            print(f"{value:.17g}: {count} pixels")
+        finally:
+            cv2.ipp.setUseIPP(original_ipp)
 
-        print(f"Distance dtype: {dist.dtype}")
-        print(f"Distance threshold: {thresh:.17g}")
+        mask_original = dist >= thresh
+        mask_no_ipp = dist_no_ipp >= thresh_no_ipp
+
+        print(f"IPP comparison: {fruit_id}")
+        print("Original IPP enabled:", original_ipp)
+        print("Original threshold:", thresh)
+        print("Threshold without IPP:", thresh_no_ipp)
+        print("Original pixels:", np.count_nonzero(mask_original))
+        print("Pixels without IPP:", np.count_nonzero(mask_no_ipp))
+        print("Max distance difference:", np.max(np.abs(dist - dist_no_ipp)))
+        print("Different pixels:", np.count_nonzero(mask_original != mask_no_ipp))
 
         snapped = (dist >= thresh).astype(np.uint8) * 255
-
-        print(f"Snapped pixels: {np.count_nonzero(snapped)}")
 
         k_smooth = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
         snapped = cv2.morphologyEx(snapped, cv2.MORPH_CLOSE, k_smooth)
 
-        print(f"Smoothed pixels: {np.count_nonzero(snapped)}")
-
         cnts, _ = cv2.findContours(snapped, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
-
         if not cnts:
             return cv2.convexHull(all_points)
 
         best = max(cnts, key=cv2.contourArea)
-
-        print(f"Final contour area: {cv2.contourArea(best)}")
         return (best + np.array([[[x1, y1]]], dtype=np.int32)).astype(np.int32)
+
     else: # option 2, convex hull
         return cv2.convexHull(all_points)
 
