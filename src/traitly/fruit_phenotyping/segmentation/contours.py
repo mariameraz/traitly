@@ -161,8 +161,19 @@ def get_internal_pericarp_contour(
 
         print(f"Dilated pixels: {np.count_nonzero(dilated)}")
 
+        print("OpenCV version:", cv2.__version__)
+        print("IPP enabled:", cv2.ipp.useIPP())
+        print("Optimizations enabled:", cv2.useOptimized())
+
         dist = cv2.distanceTransform(dilated, cv2.DIST_L2, 5)
         thresh = dist[roi_mask > 0].min()
+
+        near = np.abs(dist - thresh) <= 1e-3
+        values, counts = np.unique(dist[near], return_counts=True)
+        print("Distances near threshold:")
+
+        for value, count in zip(values, counts):
+            print(f"{value:.17g}: {count} pixels")
 
         print(f"Distance dtype: {dist.dtype}")
         print(f"Distance threshold: {thresh:.17g}")
