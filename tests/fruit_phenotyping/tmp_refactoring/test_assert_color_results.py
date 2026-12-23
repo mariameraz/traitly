@@ -6,6 +6,7 @@ import pytest
 from pandas.testing import assert_frame_equal
 
 from traitly.fruit_phenotyping import FruitInternalAnalyzer, FruitExternalAnalyzer
+from .helpers import inspect_numerical_differences
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR.parent.parent / "data"
@@ -62,14 +63,12 @@ def test_color_results(case, tmp_path):
 
     current = current.loc[:, baseline.columns]
 
-    # Separate floating-point and other columns
+    inspect_numerical_differences(baseline, current)
+
     float_cols = baseline.select_dtypes(include="floating").columns
     other_cols = baseline.columns.difference(float_cols, sort=False)
 
-    # Exact comparison of non-floating-point values
     assert_frame_equal(baseline[other_cols], current[other_cols], check_exact=True)
-
-    # Allow minor numerical differences across platforms
     assert_frame_equal(baseline[float_cols], current[float_cols], check_exact=False, rtol=1e-6, atol=1e-8)
 
 def test_histogram_matches_color_mean():

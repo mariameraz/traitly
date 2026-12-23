@@ -3,11 +3,13 @@
 from pathlib import Path
 from itertools import combinations
 
+import numpy as np
 import pandas as pd
 import pytest
 from pandas.testing import assert_frame_equal
 
 from traitly.fruit_phenotyping import FruitInternalAnalyzer
+from .helpers import inspect_numerical_differences
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR.parent.parent / "data"
@@ -31,7 +33,6 @@ TRANSFORMED_TRAITS = [
     "fruit_aspect_ratio",
     "fruit_compactness"]
 
-
 def assert_morphology_results_equal(baseline, current):
     """
     Compare morphology results independently of column order,
@@ -46,7 +47,6 @@ def assert_morphology_results_equal(baseline, current):
 
     assert_frame_equal(baseline[other_cols], current[other_cols], check_exact=True)
     assert_frame_equal(baseline[float_cols], current[float_cols], check_exact=False, rtol=1e-6, atol=1e-8)
-
 
 @pytest.fixture(scope="module")
 def contour_results(tmp_path_factory):
