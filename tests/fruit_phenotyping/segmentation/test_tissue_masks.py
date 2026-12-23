@@ -1,6 +1,5 @@
 import pytest
 
-import cv2
 
 from traitly.fruit_phenotyping.segmentation.tissue_mask import build_fruit_tissue_masks, TISSUES
 from traitly.fruit_phenotyping.color_analysis import analyze_all_fruits_color

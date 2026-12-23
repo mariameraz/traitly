@@ -11,7 +11,6 @@ from unittest.mock import patch
 # THIRD-PARTY LIBRARIES
 # ============================================================================
 import pytest
-import numpy as np
 import cv2
 
 # ============================================================================

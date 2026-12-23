@@ -1,6 +1,6 @@
 import numpy as np
 
-from traitly.color_correction.color_charts import CHECKER_LAB_D50, CHECKER_PATCH_NAMES
+from traitly.color_correction.color_charts import CHECKER_PATCH_NAMES
 from traitly.color_correction.color_analysis import _get_lab_patches
 
 def test_get_lab_patches_output_shape():

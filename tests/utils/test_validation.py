@@ -1,4 +1,3 @@
-import pytest
 import multiprocessing as mp
 from traitly.utils.validation import _validate_num_cores
 

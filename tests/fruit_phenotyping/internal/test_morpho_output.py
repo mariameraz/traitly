@@ -2,9 +2,7 @@
 
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
-import pytest
 
 
 valid_img = Path(__file__).parent.parent.parent / "data" / "internal" / "img_test_1.jpg"

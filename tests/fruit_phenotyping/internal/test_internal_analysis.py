@@ -1,26 +1,19 @@
 # tests/fruit_phenotyping/test_internal_analysis.py
 
-# ============================================================================
-# STANDARD LIBRARY
-# ============================================================================
 from pathlib import Path
 import os
-# ============================================================================
-# THIRD-PARTY
-# ============================================================================
+
 import pytest
 from unittest.mock import patch
 import numpy as np
 import cv2
+import matplotlib.pyplot as plt
 
 import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import matplotlib
 matplotlib.use("Agg")  # headless backend, no windows popping up during tests
 
-# ============================================================================
-# INTERNAL
-# ============================================================================
 from traitly.fruit_phenotyping import FruitInternalAnalyzer
 import traitly.fruit_phenotyping.internal_analysis as internal_analysis_mod
 import traitly.fruit_phenotyping._analyzer.base as base_mod
@@ -31,10 +24,8 @@ import traitly.fruit_phenotyping._analyzer.analysis as analysis_mod
 import traitly.fruit_phenotyping._analyzer.references as ref_mod
 import traitly.fruit_phenotyping._analyzer.segmentation as seg_mod
 import traitly.fruit_phenotyping._analyzer.interactive as interactive_mod
-##########################################################################
-# Valid cranberry image
-##########################################################################
 
+# Valid cranberry image
 valid_img = Path(__file__).parent.parent.parent / "data" / "internal" / "img_test_1.jpg"
 
 def test_load_image():
@@ -382,20 +373,15 @@ def _make_analyzer(monkeypatch, tmp_path):
 class TestSetupMeasurementsPlotOrientation:
     def _prep_common(self, monkeypatch, tmp_path):
         c = _make_analyzer(monkeypatch, tmp_path)
-        monkeypatch.setattr(
-            ref_mod, "detect_label_info",
-            lambda *a, **k: LabelInfo("No detected", None),
-        )
-        monkeypatch.setattr(
-            internal_analysis_mod.plt, "figure", lambda figsize=None: figsize
-        )
-        monkeypatch.setattr(internal_analysis_mod.plt, "show", lambda: None)
-        monkeypatch.setattr(internal_analysis_mod.plt, "imshow", lambda *a, **k: None)
-        monkeypatch.setattr(internal_analysis_mod.plt, "axis", lambda *a, **k: None)
-        monkeypatch.setattr(internal_analysis_mod.plt, "title", lambda *a, **k: None)
-        monkeypatch.setattr(internal_analysis_mod.cv2, "boundingRect", lambda c_: (0, 0, 2, 2))
-        monkeypatch.setattr(internal_analysis_mod.cv2, "rectangle", lambda *a, **k: None)
-        monkeypatch.setattr(internal_analysis_mod.cv2, "putText", lambda *a, **k: None)
+        monkeypatch.setattr(ref_mod, "detect_label_info", lambda *a, **k: LabelInfo("No detected", None))
+        monkeypatch.setattr(plt, "figure", lambda figsize=None: figsize)
+        monkeypatch.setattr(plt, "show", lambda: None)
+        monkeypatch.setattr(plt, "imshow", lambda *a, **k: None)
+        monkeypatch.setattr(plt, "axis", lambda *a, **k: None)
+        monkeypatch.setattr(plt, "title", lambda *a, **k: None)
+        monkeypatch.setattr(cv2, "boundingRect", lambda c_: (0, 0, 2, 2))
+        monkeypatch.setattr(cv2, "rectangle", lambda *a, **k: None)
+        monkeypatch.setattr(cv2, "putText", lambda *a, **k: None)
         return c
 
     def test_landscape_image_uses_single_row_multi_col(self, monkeypatch, tmp_path):
@@ -409,7 +395,7 @@ class TestSetupMeasurementsPlotOrientation:
         monkeypatch.setattr(ref_mod, "calibrate_scale", fake_calibrate)
 
         figsizes = []
-        monkeypatch.setattr(internal_analysis_mod.plt, "figure",
+        monkeypatch.setattr(plt, "figure",
             lambda figsize=None: figsizes.append(figsize))
 
         c.setup_measurements(plot=True, plot_size=(5, 5), verbose=False)
@@ -426,8 +412,7 @@ class TestSetupMeasurementsPlotOrientation:
         monkeypatch.setattr(ref_mod, "calibrate_scale", fake_calibrate)
 
         figsizes = []
-        monkeypatch.setattr(
-            internal_analysis_mod.plt, "figure", lambda figsize=None: figsizes.append(figsize))
+        monkeypatch.setattr(plt, "figure", lambda figsize=None: figsizes.append(figsize))
 
         c.setup_measurements(plot=True, plot_size=(5, 5), verbose=False)
 
@@ -440,11 +425,11 @@ class TestDetectFruitsBranches:
         c.workspace.mask_fruit = np.ones((10, 10), dtype=np.uint8)
         monkeypatch.setattr(base_mod, "find_fruits", lambda mask, **kwargs: (["contour1"], fruit_map))
         monkeypatch.setattr(detections, "draw_detections", lambda img_rgb, *args, **kwargs: img_rgb)
-        monkeypatch.setattr(internal_analysis_mod.plt, "figure", lambda *a, **k: None)
-        monkeypatch.setattr(internal_analysis_mod.plt, "show", lambda: None)
-        monkeypatch.setattr(internal_analysis_mod.plt, "imshow", lambda *a, **k: None)
-        monkeypatch.setattr(internal_analysis_mod.plt, "axis", lambda *a, **k: None)
-        monkeypatch.setattr(internal_analysis_mod.plt, "title", lambda *a, **k: None)
+        monkeypatch.setattr(plt, "figure", lambda *a, **k: None)
+        monkeypatch.setattr(plt, "show", lambda: None)
+        monkeypatch.setattr(plt, "imshow", lambda *a, **k: None)
+        monkeypatch.setattr(plt, "axis", lambda *a, **k: None)
+        monkeypatch.setattr(plt, "title", lambda *a, **k: None)
         return c
 
     def test_uses_mask_locules_when_available(self, monkeypatch, tmp_path):

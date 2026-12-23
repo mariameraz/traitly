@@ -6,7 +6,6 @@ import pytest
 from pathlib import Path
 
 # Third party
-import cv2
 
 # Internal
 from traitly.fruit_phenotyping import FruitExternalAnalyzer
