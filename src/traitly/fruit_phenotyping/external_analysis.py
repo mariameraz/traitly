@@ -27,75 +27,9 @@ from ._analyzer.analysis import (
 from ._analyzer.pipeline import run_image_pipeline
 from .analysis_parameters import ExternalFruitAnalyzerParameters, sanitize_external_config
 from ._analyzer.deprecated import legacy_analyze_folder
-#############
-# Get logs  #
-#############
 
+# Get logs
 # logger = logging.getLogger(__name__)
-
-##########################################################################################
-# Worker function for parallel processing
-##########################################################################################
-
-def _process_external_image_worker(
-    img_path: str,
-    config: Dict,
-    analyze_morphology: bool,
-    analyze_color: bool,
-    output_path: str = None,
-) -> Tuple:
-
-    # 1. Starts counting time processing
-    t0 = time.perf_counter()
-
-    # 2. Run the individual analysis
-    try:
-        analyzer = FruitExternalAnalyzer(img_path)
-        analyzer.load_image(plot = False)
-        df_morphology, df_color, error_dict, n_fruits, annotated_img = (
-            analyzer.process_single_file(
-                config = config,
-                json_path = None,
-                analyze_morphology = analyze_morphology,
-                analyze_color = analyze_color,
-                save_image = False,
-                output_path = output_path
-            )
-        )
-
-        # 3. Get processing total time
-        elapsed = time.perf_counter() - t0
-
-        # 4. Save image file name
-        filename = os.path.basename(img_path)
-
-        # 5. Return all the results for an analyzed image
-        return (
-            df_morphology,
-            df_color,
-            error_dict,
-            n_fruits,
-            annotated_img,
-            filename,
-            elapsed,
-        )
-
-    except Exception as e:
-        return (
-            None,
-            None,
-            {"filename": os.path.basename(img_path), "status": f"Error: {str(e)}"},
-            0,
-            None,
-            os.path.basename(img_path),
-            time.perf_counter() - t0,
-        )
-
-
-##########################################################################################
-# Initializig class
-##########################################################################################
-
 
 class FruitExternalAnalyzer(_BaseFruitAnalyzer):
     """
