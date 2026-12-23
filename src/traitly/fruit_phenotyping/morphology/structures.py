@@ -113,7 +113,7 @@ class FruitMorphologyResult:
         """Create a flat record containing fruit identification and metrics."""
 
         cx, cy = self.fruit.centroid
-        record = {"fruit_id": sequential_id, "unit": unit, "cx": cx, "cy": cy}
+        record = {"unit": unit, "fruit_id": sequential_id, "cx_px": cx, "cy_px": cy}
 
         if self.locule_metrics is not None:
             record["n_locules"] = self.locule_metrics.count
