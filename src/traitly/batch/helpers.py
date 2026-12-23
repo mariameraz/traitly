@@ -113,6 +113,7 @@ def _build_error_report(
     output_path: str,
     session_start: datetime,
     folder_path: str) -> Optional[str]:
+
     if not errors:
         return None
 
@@ -132,6 +133,8 @@ def _build_error_report(
     error_txt = os.path.join(output_path, "error_report.txt")
     with open(error_txt, "w", encoding="utf-8") as f:
         f.write("\n".join(error_lines))
+
+    return error_txt
 
 
 def _config_from_json(
