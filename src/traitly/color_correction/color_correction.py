@@ -1,98 +1,37 @@
 # traitly/color_correction/color_correction.py
 
-# ============================================================================
-# STANDARD LIBRARY
-# ============================================================================
 import os
 from typing import Tuple, Optional, Dict
-import copy
-import time
-from datetime import datetime
 import logging
+import warnings
 
-# ============================================================================
-# THIRD-PARTY
-# ============================================================================
+
 import pandas as pd
 import cv2
 import numpy as np
 import matplotlib.pyplot as plt
-
-
-# ============================================================================
-# INTERNAL
-# ============================================================================
+from traitly.batch.structures import ImageAnalysisResult
 from traitly.utils.session_report import _save_parameters
-
 from traitly.utils.validation import (
     _validate_path_exists,
     _validate_color_image,
     _validate_img_suffix,
 )
-
 from traitly.utils.save_results import _save_df, _save_img, _format_output_path
 from traitly.utils.basic_functions import load_img
-
 from traitly.color_correction.color_analysis import (
     _detect_color_checker,
     _get_lab_patches,
     _fit_plsr_models,
     _img_bgr_to_lab,
     _apply_color_correction,
-    _delta_e_stats,
-
-)
-
-from traitly.utils.batch import (
-    _setup_batch,
-    _print_batch_header,
-    _run_color_batch_loop,
-    _save_color_batch_results,
-    _config_from_json
-)
+    _delta_e_stats)
 
 from traitly.utils.manage_params import _get_params, _clean_params
-
 from .correction_parameters import ColorCorrectionParameters
+from .deprecated import legacy_analyze_folder
 
 logger = logging.getLogger(__name__)
-
-def _process_color_worker(img_path: str, config: Dict, output_path: str, delta_e: bool = False):
-    t0 = time.perf_counter()
-    try:
-        worker = ColorCorrection(img_path)
-        worker.load_image(plot=False)
-        err = worker.process_single_file(config=config)
-
-        delta_df = None
-
-        if err is None:
-            worker.save_img(output_path=output_path, verbose=False)
-            if delta_e:
-                try:
-                    worker.calculate_delta_e_stats(verbose=False)
-                    delta_df = pd.DataFrame(
-                        worker._delta_e_stats,
-                        columns=["Patch", "Color", "DeltaE_Before",
-                                 "DeltaE_After", "DeltaE_Improvement"],
-                    )
-                    for col in ["DeltaE_Before", "DeltaE_After", "DeltaE_Improvement"]:
-                        delta_df[col] = delta_df[col].astype(float)
-                    delta_df.insert(0, "Image_name", os.path.basename(img_path))
-                except Exception:
-                    logger.warning(
-                            "Cannot calculate delta E for %s",
-                            os.path.basename(img_path),
-                            exc_info=True,
-                                        )
-                    delta_df = None
-
-        return err, os.path.basename(img_path), time.perf_counter() - t0, delta_df
-
-    except Exception as e:
-        err = {"filename": os.path.basename(img_path), "status": f"Error: {str(e)}"}
-        return err, os.path.basename(img_path), time.perf_counter() - t0, None
-
 
 ## Color correction class ##
 class ColorCorrection:
@@ -336,6 +275,56 @@ class ColorCorrection:
 
         return error_dict
 
+    def process_batch_image(
+        self,
+        *,
+        config=None,
+        annotate: bool = True,
+        delta_e: bool = True) -> ImageAnalysisResult:
+        """Adapt color correction results to the general batch interface."""
+
+        self.load_image(plot=False)
+
+        error = self.process_single_file(config=config)
+
+        if error is not None:
+            return ImageAnalysisResult(error=error["status"])
+
+        tables = {}
+
+        if delta_e:
+            try:
+                self.calculate_delta_e_stats(verbose=False)
+
+                df = pd.DataFrame(
+                    self._delta_e_stats,
+                    columns=[
+                        "Patch",
+                        "Color",
+                        "DeltaE_Before",
+                        "DeltaE_After",
+                        "DeltaE_Improvement"],
+                )
+
+                for col in ["DeltaE_Before", "DeltaE_After", "DeltaE_Improvement"]:
+                    df[col] = df[col].astype(float)
+
+                df.insert(0, "Image_name", os.path.basename(self.input_path))
+                tables["delta_e_results"] = df
+
+            except Exception:
+                logger.warning(
+                    "Cannot calculate delta E for %s",
+                    os.path.basename(self.input_path), exc_info=True)
+
+        stem = os.path.splitext(os.path.basename(self.input_path))[0]
+
+        return ImageAnalysisResult(
+            tables=tables,
+            counts={"corrected_images": 1},
+            annotated_image=self.corrected_img if annotate else None,
+            image_filename=f"{stem}_corrected.png")
+
     def analyze_folder(
         self,
         delta_e: bool = True,
@@ -347,78 +336,12 @@ class ColorCorrection:
         verbose: bool = True,
         json_path: Optional[str] = None,
         config: Optional[Dict] = None,
-        output_path: Optional[str] = None,
-    ):
-        folder_path, output_path, num_cores, num_cores_message, img_paths = _setup_batch(
-            is_directory=self._is_directory,
-            input_path=self.input_path,
-            output_path=output_path,
-            num_cores=num_cores,
-        )
+        output_path: Optional[str] = None) -> None:
+        """
+        Apply color correction to all images in a folder.
 
-        # Configurate params
-        config = copy.deepcopy(config) if config else {}
-        _config_from_json(json_path, config)
+        .. deprecated:: 0.4.0
+            Use :class:`~traitly.batch.BatchAnalyzer` instead.
+        """
 
-        def _apply(section, mapping):
-            overrides = {k: v for k, v in mapping.items() if v is not None}
-            if overrides:
-                config.setdefault(section, {})
-                config[section].update(overrides)
-
-        _apply("apply_color_correction_params", dict(
-            degree=degree,
-            num_components=num_components,
-            max_iterations=max_iterations,
-            scaler=scaler,
-        ))
-
-        if config.get("apply_color_correction_params"):
-            setattr(self._parameters, "apply_color_correction_params", config["apply_color_correction_params"])
-
-        session_start = datetime.now()
-
-        _print_batch_header(
-            folder_path=folder_path,
-            img_paths=img_paths,
-            num_cores=num_cores,
-            num_cores_message=num_cores_message,
-            verbose=verbose,
-            json_path=json_path,
-        )
-
-
-        errors, per_image_times, all_delta = _run_color_batch_loop(
-            img_paths=img_paths,
-            worker_fn=_process_color_worker,
-            num_cores=num_cores,
-            config=config,
-            output_path=output_path,
-            verbose=verbose,
-            delta_e=delta_e,
-        )
-
-        delta_before_mean = delta_after_mean = None
-
-        if delta_e and all_delta:
-            df_delta_all = pd.concat(all_delta, ignore_index=True)
-            delta_csv = os.path.join(output_path, "delta_e_results.csv")
-            df_delta_all.to_csv(delta_csv, index=False)
-
-            delta_before_mean = df_delta_all["DeltaE_Before"].mean()
-            delta_after_mean = df_delta_all["DeltaE_After"].mean()
-
-        _save_color_batch_results(
-            errors=errors,
-            output_path=output_path,
-            folder_path=folder_path,
-            img_paths=img_paths,
-            num_cores=num_cores,
-            json_path=json_path,
-            session_start=session_start,
-            parameters=self._parameters,
-            param_sections={"APPLY_COLOR_CORRECTION": "apply_color_correction_params"},
-            verbose=verbose,
-            delta_before_mean=delta_before_mean,
-            delta_after_mean=delta_after_mean,
-        )
+        legacy_analyze_folder(analyzer=self, params=locals())

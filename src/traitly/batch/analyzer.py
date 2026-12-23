@@ -52,7 +52,7 @@ class BatchAnalyzer:
         verbose=True):
         """Prepare and execute a batch analysis."""
 
-        has_session = bool(json_path) or bool(config)
+        has_session = bool(json_path)
         config = copy.deepcopy(config) if config else {}
 
         _config_from_json(json_path, config)
@@ -154,11 +154,10 @@ class BatchAnalyzer:
 
         if verbose:
             print("\nFinished batch analysis")
-            print(f"    > Images found: {len(img_paths)}")
-            print(f"    > Images failed: {len(self.errors)}")
-            print(f"    > Annotated images saved: {self.saved_images}")
             for key, count in self.counts.items():
                 print(f"    > Total {key}: {count}")
+            print(f"    > Images failed: {len(self.errors)}")
+            print(f"    > Annotated images saved: {self.saved_images}")
             print(f"    > Results folder: {self.output_path}")
 
         return self.tables
@@ -211,19 +210,23 @@ class BatchAnalyzer:
                 if save_images and result.annotated_image is not None:
 
                     stem = os.path.splitext(filename)[0]
-                    output_img = os.path.join(self.output_path, f"{stem}_processed.jpg")
+                    image_filename = (result.image_filename or f"{stem}_processed.jpg")
 
                     try:
+                        if (os.path.basename(image_filename) != image_filename
+                            or image_filename in (".", "..")):
+                            raise ValueError("Invalid output image filename.")
+
+                        output_img = os.path.join(self.output_path, image_filename)
                         saved = cv2.imwrite(output_img, result.annotated_image)
 
                         if not saved:
-                            raise IOError("Could not save annotated image.")
+                            raise IOError("Could not save output image.")
 
                         self.saved_images += 1
 
                     except Exception as e:
                         self.errors.append({"filename": filename, "status": f"[save_image] {e}"})
-
                         status = "error"
 
             self.per_image_times.append({

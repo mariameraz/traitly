@@ -99,3 +99,29 @@ def test_external_parameter_sections():
 
     assert "enhance_locule_contrast_params" not in config
     assert "generate_locule_mask_params" not in config
+
+class DummyPNGAnalyzer(DummyAnalyzer):
+    def process_batch_image(self, *, config, annotate=True):
+        result = super().process_batch_image(config=config, annotate=annotate)
+        result.image_filename = "custom_output.png"
+        return result
+
+def test_custom_image_filename(tmp_path):
+    input_dir = tmp_path / "images"
+    input_dir.mkdir()
+
+    img = np.full((50, 50, 3), 128, dtype=np.uint8)
+    cv2.imwrite(str(input_dir / "img1.png"), img)
+
+    batch = BatchAnalyzer(path=input_dir, analyzer_cls=DummyPNGAnalyzer)
+    batch.run(num_cores=1, save_images=True, verbose=False)
+
+    results_dir = input_dir / "Results"
+    output_img = results_dir / "custom_output.png"
+
+    assert not batch.errors
+    assert batch.saved_images == 1
+    assert output_img.exists()
+    assert not (results_dir / "img1_processed.jpg").exists()
+
+    np.testing.assert_array_equal(cv2.imread(str(output_img)), img)

@@ -65,7 +65,8 @@ _COMMON_BATCH_OPTIONS = {
         "skip_yolo",
         "confidence"),
     "detect_color_checker_params": (
-        "detect_color_checker"),
+        "detect_color_checker",
+    ),
     "generate_fruit_mask_params": (
         "stamp",
         "lower_hsv",

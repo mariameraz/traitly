@@ -538,12 +538,12 @@ class FruitExternalAnalyzer(_BaseFruitAnalyzer):
         config: dict,
         *,
         has_session: bool) -> dict:
-        """Prepare configuration for external batch analysis."""
+
         config = sanitize_external_config(config)
 
         if not has_session:
-            config.setdefault("find_label_params", {}).setdefault("detect_text", False)
-            config.setdefault("calibration_params", {}).setdefault("skip_yolo", False)
+            config.setdefault("find_label_params", {"detect_text": False})
+            config.setdefault("calibration_params", {"skip_yolo": False})
 
         return config
 

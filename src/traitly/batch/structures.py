@@ -14,3 +14,4 @@ class ImageAnalysisResult:
     counts: Dict[str, int] = field(default_factory=dict)
     annotated_image: Optional[np.ndarray] = None
     error: Optional[str] = None
+    image_filename: Optional[str] = None
