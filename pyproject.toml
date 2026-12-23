@@ -87,6 +87,7 @@ artifacts = ["src/traitly/package_data/models/*.pt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]
 
 [tool.coverage.run]
 source = ["src/traitly"]
