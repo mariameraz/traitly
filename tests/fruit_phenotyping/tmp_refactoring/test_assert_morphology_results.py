@@ -12,7 +12,7 @@ from traitly.fruit_phenotyping import FruitInternalAnalyzer
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR.parent.parent / "data"
 
-NEW_METADATA = {"image_width_px", "image_height_px", "cx"}
+NEW_METADATA = {"image_width_px", "image_height_px", "cx_px"}
 
 CONTOUR_MODES = ["raw", "hull", "approx", "ellipse", "circle"]
 
@@ -165,8 +165,8 @@ def test_image_dimensions(contour_mode, contour_results):
     assert (current["image_height_px"] > 0).all()
 
     # Centroids must lie within the image boundaries
-    assert (current["cx"] >= 0).all()
-    assert (current["cy"] >= 0).all()
+    assert (current["cx_px"] >= 0).all()
+    assert (current["cy_px"] >= 0).all()
 
-    assert (current["cx"] < current["image_width_px"]).all()
-    assert (current["cy"] < current["image_height_px"]).all()
+    assert (current["cx_px"] < current["image_width_px"]).all()
+    assert (current["cy_px"] < current["image_height_px"]).all()
