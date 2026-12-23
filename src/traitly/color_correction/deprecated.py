@@ -3,7 +3,7 @@
 import copy
 import warnings
 
-from ..utils.batch import _config_from_json
+from ..batch.helpers import _config_from_json
 
 
 def legacy_analyze_folder(

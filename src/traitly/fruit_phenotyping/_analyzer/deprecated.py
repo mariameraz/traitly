@@ -5,7 +5,7 @@ import copy
 import warnings
 
 from .references import resolve_label, resolve_scale
-from ...utils.batch import _config_from_json
+from ...batch.helpers import _config_from_json
 
 def legacy_setup_measurements(
     analyzer,

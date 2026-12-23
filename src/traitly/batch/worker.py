@@ -5,7 +5,7 @@ import time
 from functools import partial
 from concurrent.futures import ProcessPoolExecutor, wait, FIRST_COMPLETED
 from .structures import ImageAnalysisResult
-from ..utils.batch import _get_mp_context
+from .helpers import _get_mp_context
 
 
 def process_image_worker(

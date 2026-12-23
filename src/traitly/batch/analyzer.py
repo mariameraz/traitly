@@ -12,12 +12,7 @@ from tqdm import tqdm
 
 
 from .worker import iter_image_results
-from ..utils.batch import (
-    _setup_batch,
-    _print_batch_header,
-    _build_session_lines,
-    _build_error_report)
-
+from .helpers import _setup_batch, _print_batch_header, _build_session_lines, _build_error_report
 from ..utils.environment import get_package_versions
 from ..utils.manage_params import resolve_config
 

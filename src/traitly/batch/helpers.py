@@ -1,31 +1,17 @@
 # traitly/utils/batch.py
-# ============================================================================
-# STANDARD LIBRARY
-# ============================================================================
-import os
-import cv2
-from typing import Optional, Tuple, List, Callable, Dict
+from typing import Optional, Tuple, List, Dict
 from datetime import datetime
-from concurrent.futures import ProcessPoolExecutor, as_completed, wait, FIRST_COMPLETED
 import json
-import multiprocessing as mp
 
-# ============================================================================
-# THIRD-PARTY
-# ============================================================================
-import pandas as pd
+import os
+import multiprocessing as mp
 from tqdm import tqdm
 
-# ============================================================================
-# INTERNAL
-# ============================================================================
 from traitly import __version__
-from traitly.utils.environment import get_package_versions
 from traitly.utils.validation import (
     _validate_path_exists,
     _validate_num_cores,
-    _valid_images_in_folder,
-)
+    _valid_images_in_folder)
 
 
 def _get_mp_context():
@@ -42,13 +28,10 @@ def _setup_batch(
     is_directory: bool,
     input_path: str,
     output_path: Optional[str],
-    num_cores: int,
-) -> Tuple[str, str, int, Optional[str], List[str]]:
+    num_cores: int) -> Tuple[str, str, int, Optional[str], List[str]]:
 
     if not is_directory:
-        raise ValueError(
-            "analyze_folder() requires a directory path, not a single file."
-        )
+        raise ValueError("analyze_folder() requires a directory path, not a single file.")
 
     folder_path = input_path
     _validate_path_exists(folder_path, makedir = False)
@@ -72,8 +55,7 @@ def _print_batch_header(
     num_cores_message: Optional[str],
     verbose: bool,
     json_path: Optional[str] = None,
-    extra_lines: Optional[List[str]] = None,
-):
+    extra_lines: Optional[List[str]] = None):
     if not verbose:
         return
     print("=" * 60)
@@ -81,8 +63,8 @@ def _print_batch_header(
     print("=" * 60)
     print(f"    > Input folder: {folder_path}")
     print(f"    > Image(s) detected: {len(img_paths)}")
-    print(num_cores_message if num_cores_message else f"    > num_cores: {num_cores}"
-    )
+    print(num_cores_message if num_cores_message else f"    > num_cores: {num_cores}")
+
     if json_path is not None:
         print(f"    > Parameters loaded from: {os.path.abspath(json_path)}\n")
     if extra_lines:
@@ -99,8 +81,8 @@ def _build_session_lines(
     errors: List[Dict],
     num_cores: int,
     json_path: Optional[str],
-    extra_lines: Optional[List[str]] = None,
-) -> Tuple[List[str], str, str]:
+    extra_lines: Optional[List[str]] = None) -> Tuple[List[str], str, str]:
+
     session_end = datetime.now()
     total_time = (session_end - session_start).total_seconds()
     avg_time = total_time / len(img_paths) if img_paths else 0
@@ -119,22 +101,19 @@ def _build_session_lines(
         f"JSON path            : {json_report}",
         f"num_cores            : {num_cores}",
         f"total time           : {time_str}",
-        f"avg per image        : {avg_time:.1f}s",
-    ]
+        f"avg per image        : {avg_time:.1f}s"]
 
     if extra_lines:
         lines += extra_lines
 
     return lines, time_str, avg_time
 
-
 def _build_error_report(
     errors: List[Dict],
     img_paths: List[str],
     output_path: str,
     session_start: datetime,
-    folder_path: str,
-) -> Optional[str]:
+    folder_path: str) -> Optional[str]:
     if not errors:
         return None
 
@@ -158,8 +137,8 @@ def _build_error_report(
 
 def _config_from_json(
     json_path: str,
-    config: Dict,
-):
+    config: Dict):
+
     if json_path is not None and os.path.exists(json_path):
         with open(json_path, "r", encoding="utf-8") as f:
             config.update(json.load(f) or {})
