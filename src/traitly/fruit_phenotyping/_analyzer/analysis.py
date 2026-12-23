@@ -105,6 +105,8 @@ def run_color_analysis(
         results = ResultsImage(res_img=None, path=input_path)
 
     mask = workspace.active_mask
+    # Store internal cavity contours for annotation
+    inner_contours = {} if annotate else None
 
     if get_color_histogram:
         color_results = get_fruit_color_histograms(
@@ -132,7 +134,8 @@ def run_color_analysis(
             renumber=True,
             color_space=color_space,
             dilation_factor=workspace.dilation_factor,
-            dark_threshold=dark_thresh)
+            dark_threshold=dark_thresh,
+            inner_contours=inner_contours)
 
         df = pd.concat(
             {fruit_id: pd.DataFrame(tissues).T for fruit_id, tissues in color_results.items()},
@@ -158,7 +161,8 @@ def run_color_analysis(
             config=config,
             pericarp_int_color=pericarp_int_color,
             pericarp_int_thickness=pericarp_int_thickness,
-            dilation_factor=workspace.dilation_factor)
+            dilation_factor=workspace.dilation_factor,
+            inner_contours=inner_contours)
 
         if plot:
             plt.figure(figsize=plot_size)

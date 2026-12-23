@@ -92,30 +92,31 @@ class FruitMorphologyResult:
 
     def to_metrics_dict(self) -> Dict[str, float]:
         """Combine all available morphological metrics."""
+
         metrics = dict(self.fruit_metrics.metrics)
 
         if self.pericarp_metrics is not None:
             metrics.update(self.pericarp_metrics.metrics)
-
         if self.locule_metrics is not None:
             metrics.update(self.locule_metrics.metrics)
             metrics.update(self.locule_metrics.symmetry_metrics)
 
         metrics.update(self.derived_metrics)
+
         return metrics
 
-    def to_record(self, sequential_id: int, unit: str,) -> Dict[str, Any]:
-        """Create a flat record containing fruit identification and metrics."""
-        cx, cy = self.fruit.centroid
 
-        record = {
-            'fruit_id': sequential_id,
-            'unit': unit,
-            'cx': cx,
-            'cy': cy}
+    def to_record(
+        self,
+        sequential_id: int,
+        unit: str) -> Dict[str, Any]:
+        """Create a flat record containing fruit identification and metrics."""
+
+        cx, cy = self.fruit.centroid
+        record = {"fruit_id": sequential_id, "unit": unit, "cx": cx, "cy": cy}
 
         if self.locule_metrics is not None:
-            record['n_locules'] = self.locule_metrics.count
+            record["n_locules"] = self.locule_metrics.count
 
         record.update(self.to_metrics_dict())
         return record

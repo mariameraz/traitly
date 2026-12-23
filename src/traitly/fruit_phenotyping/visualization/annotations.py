@@ -212,6 +212,7 @@ def annotate_all_fruits(
     verbose: bool = True,
     dilation_factor: Optional[float] = None,
     img_shape: Optional[Tuple[int, int]] = None,
+    inner_contours: Optional[Dict[int, Optional[np.ndarray]]] = None,
 ) -> None:
     """
     Annotate all detected fruits using their original segmentation contours.
@@ -230,9 +231,7 @@ def annotate_all_fruits(
     if img_shape is None:
         img_shape = annotated_img.shape[:2]
 
-    sequential_id = 1
-
-    for fruit_id, locule_ids in fruit_locule_map.items():
+    for sequential_id, (fruit_id, locule_ids) in enumerate(fruit_locule_map.items(), start=1):
         if not 0 <= fruit_id < len(contours):
             if verbose:
                 print(f"Fruit ID {fruit_id} not in contours list")
@@ -261,12 +260,11 @@ def annotate_all_fruits(
         # Obtain the internal contour only when locules are available
         inner_contour = None
         if valid_locule_ids:
-            inner_contour = get_internal_pericarp_contour(
-                locules=valid_locule_ids,
-                contours=contours,
-                img_shape=img_shape,
-                fruit_id=fruit_id,
-                dilation_factor=dilation_factor)
+            if inner_contours is not None and fruit_id in inner_contours:
+                inner_contour = inner_contours[fruit_id]
+            else:
+                inner_contour = get_internal_pericarp_contour(locules=valid_locule_ids, contours=contours,
+                    fruit_id=fruit_id, img_shape=img_shape, dilation_factor=dilation_factor)
 
         annotate_fruit(
             img=annotated_img,
@@ -277,5 +275,3 @@ def annotate_all_fruits(
             inner_contour=inner_contour,
             pericarp_int_color=pericarp_int_color,
             pericarp_int_thickness=pericarp_int_thickness)
-
-        sequential_id += 1

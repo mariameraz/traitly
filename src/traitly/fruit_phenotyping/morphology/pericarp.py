@@ -152,10 +152,7 @@ def calculate_pericarp_thickness_radial(
     ys_all = (cy_roi + sin_angles[:, None] * r_grid).astype(int)
 
     # Create validity mask for all points
-    valid_mask = (
-        (xs_all >= 0) & (xs_all < roi_width) &
-        (ys_all >= 0) & (ys_all < roi_height)
-    )
+    valid_mask = ((xs_all >= 0) & (xs_all < roi_width) & (ys_all >= 0) & (ys_all < roi_height))
 
     for i in range(num_rays):
         # Get valid indices for this ray
@@ -200,7 +197,6 @@ def calculate_pericarp_thickness_radial(
     convert_cm = bool(px_per_cm and isinstance(px_per_cm, (int, float)) and px_per_cm > 0)
 
     prefix = 'cm' if convert_cm else 'px'
-
     if not thicknesses_px:
         return {
             f'outer_pericarp_mean_thickness_{prefix}': np.nan,
@@ -230,9 +226,6 @@ def calculate_pericarp_thickness_radial(
     }
 
 
-#################################################################################################
-# Calculate pericarp metrics
-#################################################################################################
 
 def calculate_pericarp_metrics(
     filtered_locule_ids: List[int],
@@ -334,9 +327,6 @@ def calculate_pericarp_metrics(
         if unit in k or 'cv_' in k or 'relative' in k
     }
 
-    metrics = {
-        f'internal_cavity_area_{unit_suffix}': inner_area,
-        **thickness_filtered
-    }
+    metrics = {f'internal_cavity_area_{unit_suffix}': inner_area, **thickness_filtered}
 
     return PericarpMetricsResult(metrics=metrics, inner_contour=inner_contour)
