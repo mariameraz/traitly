@@ -3,16 +3,10 @@
 """ Internal fruit analysis pipeline for traitly. """
 
 # Standard
-import os
-import time
 import warnings
-from datetime import datetime
-from typing import Dict, List, Optional, Tuple
-import copy
+from typing import Dict, Optional, Tuple
 
 # Third party
-import cv2
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 

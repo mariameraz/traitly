@@ -5,7 +5,6 @@ import json
 
 import os
 import multiprocessing as mp
-from tqdm import tqdm
 
 from traitly import __version__
 from traitly.utils.validation import (
@@ -138,7 +137,6 @@ def _build_error_report(
 def _config_from_json(
     json_path: str,
     config: Dict):
-
     if json_path is not None and os.path.exists(json_path):
         with open(json_path, "r", encoding="utf-8") as f:
             config.update(json.load(f) or {})

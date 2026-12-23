@@ -7,7 +7,6 @@ from typing import Dict
 
 # Third party
 import numpy as np
-from matplotlib.patches import Patch
 
 def calculate_derived_metrics(
     fruit_metrics: Dict[str, float],

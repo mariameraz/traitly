@@ -1,7 +1,5 @@
-import cv2
 import matplotlib.pyplot as plt
 
-from ..segmentation.contours import get_internal_pericarp_contour
 from ..morphology.config import FruitConfig
 from .annotations import annotate_all_fruits
 

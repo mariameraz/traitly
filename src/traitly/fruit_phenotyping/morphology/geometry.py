@@ -14,8 +14,7 @@ from typing import Tuple, Optional, List
 # Third party
 import cv2
 import numpy as np
-from scipy.spatial import ConvexHull
-from scipy.spatial.distance import pdist, squareform
+from scipy.spatial.distance import pdist
 
 # Internal
 from ..segmentation.contours import transform_contour, contour_pixel_area

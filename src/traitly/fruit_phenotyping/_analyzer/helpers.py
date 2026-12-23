@@ -1,8 +1,6 @@
 import cv2
 import matplotlib.pyplot as plt
 
-from ..morphology.config import FruitConfig
-from ..visualization.annotations import annotate_all_fruits
 
 def _fill_box(mask, x, y, w, h, expansion=0):
     x0, y0 = max(0, x - expansion), max(0, y - expansion)

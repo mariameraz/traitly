@@ -3,7 +3,6 @@ from typing import Optional, Tuple
 
 import cv2
 import pandas as pd
-import numpy as np
 
 from traitly.utils.basic_functions import detect_img_name
 from traitly.utils.constants import valid_extensions

@@ -16,14 +16,13 @@ from typing import List, Dict, Tuple, Optional
 # Third-party
 import cv2
 import numpy as np
-from scipy.stats import circmean, circstd
 import pandas as pd
 
 # Internal
 from .segmentation.tissue_mask import TISSUES, build_fruit_tissue_masks
 from traitly.color.features import (
     normalize_lab_values, normalize_hsv_values,
-    circular_mean_and_std_hue, extract_color_features, _get_nan_color_dict)
+    extract_color_features, _get_nan_color_dict)
 from .visualization.tissues import visualize_single_fruit_masks, visualize_single_fruit_overlay
 
 ########################################################

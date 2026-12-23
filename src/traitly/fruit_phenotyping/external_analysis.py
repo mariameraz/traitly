@@ -4,12 +4,8 @@ External fruit analysis pipeline for traitly.
 """
 
 # Standard
-import copy
-import os
-import time
 import pandas as pd
-from datetime import datetime
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, Optional, Tuple
 #import logging
 
 # Third party

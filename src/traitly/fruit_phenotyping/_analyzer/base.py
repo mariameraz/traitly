@@ -2,7 +2,6 @@
 # STANDARD LIBRARY
 # ============================================================================
 import os
-import copy
 import warnings
 from pathlib import Path
 from typing import Optional, Tuple
@@ -12,7 +11,6 @@ from typing import Optional, Tuple
 # ============================================================================
 import cv2
 import matplotlib.pyplot as plt
-import numpy as np
 
 # ============================================================================
 # INTERNAL IMPORTS
