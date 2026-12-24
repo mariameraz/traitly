@@ -150,28 +150,6 @@ def get_internal_pericarp_contour(
         dist = cv2.distanceTransform(dilated, cv2.DIST_L2, 5)
         thresh = dist[roi_mask > 0].min()
 
-        # temporal tests to compare IPP implementations
-        original_ipp = cv2.ipp.useIPP()
-        try:
-            cv2.ipp.setUseIPP(False)
-            dist_no_ipp = cv2.distanceTransform(dilated, cv2.DIST_L2, 5)
-            thresh_no_ipp = dist_no_ipp[roi_mask > 0].min()
-
-        finally:
-            cv2.ipp.setUseIPP(original_ipp)
-
-        mask_original = dist >= thresh
-        mask_no_ipp = dist_no_ipp >= thresh_no_ipp
-
-        print(f"IPP comparison: {fruit_id}")
-        print("Original IPP enabled:", original_ipp)
-        print("Original threshold:", thresh)
-        print("Threshold without IPP:", thresh_no_ipp)
-        print("Original pixels:", np.count_nonzero(mask_original))
-        print("Pixels without IPP:", np.count_nonzero(mask_no_ipp))
-        print("Max distance difference:", np.max(np.abs(dist - dist_no_ipp)))
-        print("Different pixels:", np.count_nonzero(mask_original != mask_no_ipp))
-
         snapped = (dist >= thresh).astype(np.uint8) * 255
 
         k_smooth = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))

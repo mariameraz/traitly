@@ -1,8 +1,7 @@
 import pandas as pd
 import numpy as np
 
-def inspect_numerical_differences(
-    baseline, current, rtol=1e-6, atol=1e-8):
+def inspect_numerical_differences(baseline, current, rtol=1e-6, atol=1e-8):
     float_cols = baseline.select_dtypes(include="floating").columns
 
     abs_diff = (current[float_cols] - baseline[float_cols]).abs()

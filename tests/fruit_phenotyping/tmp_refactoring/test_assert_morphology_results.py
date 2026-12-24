@@ -33,7 +33,7 @@ TRANSFORMED_TRAITS = [
     "fruit_aspect_ratio",
     "fruit_compactness"]
 
-def assert_morphology_results_equal(baseline, current):
+def assert_morphology_results_equal(baseline, current, rtol=1e-6, atol=1e-8):
     """
     Compare morphology results independently of column order,
     allowing additional image metadata and minor numerical differences across platforms.
@@ -46,7 +46,7 @@ def assert_morphology_results_equal(baseline, current):
     other_cols = baseline.columns.difference(float_cols, sort=False)
 
     assert_frame_equal(baseline[other_cols], current[other_cols], check_exact=True)
-    assert_frame_equal(baseline[float_cols], current[float_cols], check_exact=False, rtol=1e-6, atol=1e-8)
+    assert_frame_equal(baseline[float_cols], current[float_cols], check_exact=False, rtol=rtol, atol=atol)
 
 @pytest.fixture(scope="module")
 def contour_results(tmp_path_factory):
@@ -97,7 +97,12 @@ def test_internal_dilation_results(dilation_results):
     """Verify that mask dilation reproduces the baseline results."""
     baseline = pd.read_csv(BASE_DIR / "old_dilation_morphology_results.csv")
 
-    assert_morphology_results_equal(baseline, dilation_results)
+    # OpenCV uses platform-specific optimizations for some functions, including distanceTransform,
+    # which may introduce minor differences in tissue boundaries (e.g., IPP is supported for x86-64 but not for ARM64).
+    # Therefore, measurements of the same fruits may not be numerically identical across platforms.
+    # In our reference image, the maximum difference in outer pericarp area between macOS and Ubuntu/Windows was ~0.14%.
+    # For that reason, the difference tolerance is slightly higher in this test.
+    assert_morphology_results_equal(baseline, dilation_results, rtol=2e-3, atol=1e-8)
 
 @pytest.mark.parametrize("contour_mode", CONTOUR_MODES[1:])
 def test_invariant_traits(contour_mode, contour_results):
