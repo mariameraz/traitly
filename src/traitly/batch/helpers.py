@@ -6,12 +6,8 @@ import json
 import os
 import multiprocessing as mp
 
-from traitly import __version__
-from traitly.utils.validation import (
-    _validate_path_exists,
-    _validate_num_cores,
-    _valid_images_in_folder)
-
+from traitly.utils.validation import _validate_path_exists, _validate_num_cores, _valid_images_in_folder
+from traitly.utils.environment import get_system_metadata, get_session_metadata
 
 def _get_mp_context():
     """Returns 'spawn' if CUDA is available, otherwise None (default:fork)."""
@@ -80,7 +76,8 @@ def _build_session_lines(
     errors: List[Dict],
     num_cores: int,
     json_path: Optional[str],
-    extra_lines: Optional[List[str]] = None) -> Tuple[List[str], str, str]:
+    extra_session_lines: Optional[List[str]] = None,
+    extra_batch_lines: Optional[List[str]] = None,) -> Tuple[List[str], str, float]:
 
     session_end = datetime.now()
     total_time = (session_end - session_start).total_seconds()
@@ -89,21 +86,33 @@ def _build_session_lines(
     json_report = os.path.abspath(json_path) if json_path else "No JSON file provided"
 
     lines = [
-        "=" * 70, "SESSION REPORT", "=" * 70,
-        f"traitly              : {__version__}",
-        f"run date             : {session_start.strftime('%Y-%m-%d %H:%M:%S')}",
+        "=" * 70,
+        "SESSION REPORT",
+        "=" * 70,
+        *get_session_metadata(session_start=session_start),
+        "",
         f"image folder         : {folder_path}",
         f"results folder       : {output_path}",
         f"images found         : {len(img_paths)}",
         f"images ok            : {len(img_paths) - len(errors)}",
         f"images failed        : {len(errors)}",
-        f"JSON path            : {json_report}",
-        f"num_cores            : {num_cores}",
         f"total time           : {time_str}",
         f"avg per image        : {avg_time:.1f}s"]
 
-    if extra_lines:
-        lines += extra_lines
+    if extra_session_lines:
+        lines.extend(extra_session_lines)
+
+    lines += [
+        "", "=" * 70, "BATCH PARAMETERS", "=" * 70,
+        f"config               : {json_report}",
+        f"num_cores            : {num_cores}"]
+
+    if extra_batch_lines:
+        lines.extend(extra_batch_lines)
+
+    lines += [
+        "", "=" * 70, "SYSTEM INFORMATION", "=" * 70,
+        *get_system_metadata()]
 
     return lines, time_str, avg_time
 

@@ -251,13 +251,13 @@ class BatchAnalyzer:
         num_cores,
         save_images):
 
-        extra_lines = [
-            f"analyzer             : {self.analyzer_cls.__name__}",
-            f"save_images          : {save_images}",
-            f"images saved         : {self.saved_images}"]
+        extra_session_lines = [f"images saved         : {self.saved_images}"]
+        extra_session_lines.extend(f"total {name:<15}: {count}" for name, count in self.counts.items())
 
-        extra_lines.extend(f"total {name:<15}: {count}" for name, count in self.counts.items())
-        extra_lines.extend(f"{key:<21}: {value}" for key, value in analysis_options.items())
+        extra_batch_lines = [
+                f"analyzer             : {self.analyzer_cls.__name__}",
+                f"save_images          : {save_images}"]
+        extra_batch_lines.extend(f"{key:<21}: {value}" for key, value in analysis_options.items())
 
         session_lines, _, _ = _build_session_lines(
             session_start=session_start,
@@ -267,7 +267,8 @@ class BatchAnalyzer:
             errors=self.errors,
             num_cores=num_cores,
             json_path=json_path,
-            extra_lines=extra_lines)
+            extra_session_lines=extra_session_lines,
+            extra_batch_lines=extra_batch_lines)
 
         session_lines += [
             "",
