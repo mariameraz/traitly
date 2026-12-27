@@ -1,4 +1,4 @@
-::: traitly.fruit_phenotyping.processing
+::: traitly.fruit_phenotyping.morphology.analysis
     options:
       inherited_members: false
       filters:

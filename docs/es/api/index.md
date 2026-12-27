@@ -123,16 +123,16 @@ Lista de funciones y clases en el paquete Traitly:
 
 <script>
 const modulePageMap = {
-  "traitly.fruit_phenotyping.mask": "docstrings/modules/mask",
-  "traitly.fruit_phenotyping.geometry": "docstrings/modules/geometry",
-  "traitly.fruit_phenotyping.fruit_config": "docstrings/modules/fruit_config",
-  "traitly.fruit_phenotyping.processing": "docstrings/modules/processing",
+  "traitly.fruit_phenotyping.segmentation.mask": "docstrings/modules/mask",
+  "traitly.fruit_phenotyping.morphology.geometry": "docstrings/modules/geometry",
+  "traitly.fruit_phenotyping.morphology.config": "docstrings/modules/fruit_config",
+  "traitly.fruit_phenotyping.pipeline": "docstrings/modules/pipeline",
   "traitly.fruit_phenotyping.color_analysis": "docstrings/modules/color_analysis",
-  "traitly.fruit_phenotyping.symmetry": "docstrings/modules/symmetry",
+  "traitly.fruit_phenotyping.morphology.symmetry": "docstrings/modules/symmetry",
   "traitly.fruit_phenotyping.color_plot": "docstrings/modules/color_plot",
-  "traitly.fruit_phenotyping.analysis_parameters": "docstrings/modules/analysis_parameters",
   "traitly.fruit_phenotyping.internal_analysis": "docstrings/modules/internal_analysis",
   "traitly.fruit_phenotyping.external_analysis": "docstrings/modules/external_analysis",
+  "traitly.fruit_phenotyping.analysis_parameters": "docstrings/modules/analysis_parameters",
   "traitly.utils.basic_functions": "docstrings/modules/basic_functions",
   "traitly.utils.calibration": "docstrings/modules/calibration",
   "traitly.utils.label": "docstrings/modules/label",

@@ -1,5 +1,29 @@
 [
   {
+    "type": "Class",
+    "name": "BatchAnalyzer",
+    "module": "traitly.batch.analyzer",
+    "description": "Process multiple images using a configurable analyzer."
+  },
+  {
+    "type": "Class",
+    "name": "ImageAnalysisResult",
+    "module": "traitly.batch.structures",
+    "description": "General results produced by an image analyzer."
+  },
+  {
+    "type": "Function",
+    "name": "process_image_worker",
+    "module": "traitly.batch.worker",
+    "description": "Process one image using the provided analyzer class."
+  },
+  {
+    "type": "Function",
+    "name": "iter_image_results",
+    "module": "traitly.batch.worker",
+    "description": "Yield image results using sequential or parallel processing."
+  },
+  {
     "type": "Function",
     "name": "create_parser",
     "module": "traitly.cli",
@@ -24,6 +48,30 @@
     "description": "Entry point for the ``traitly`` CLI command."
   },
   {
+    "type": "Function",
+    "name": "normalize_lab_values",
+    "module": "traitly.color.features",
+    "description": "Normalize raw OpenCV Lab channel values to standard ranges."
+  },
+  {
+    "type": "Function",
+    "name": "normalize_hsv_values",
+    "module": "traitly.color.features",
+    "description": "Normalize raw OpenCV HSV channel values to standard ranges."
+  },
+  {
+    "type": "Function",
+    "name": "circular_mean_and_std_hue",
+    "module": "traitly.color.features",
+    "description": "Calculate the circular mean and standard deviation of hue values."
+  },
+  {
+    "type": "Function",
+    "name": "extract_color_features",
+    "module": "traitly.color.features",
+    "description": "Extract summary color statistics from masked pixels of an image."
+  },
+  {
     "type": "Class",
     "name": "CheckerCoords",
     "module": "traitly.color_correction.color_analysis",
@@ -42,40 +90,172 @@
     "description": "-"
   },
   {
+    "type": "Function",
+    "name": "legacy_analyze_folder",
+    "module": "traitly.color_correction.deprecated",
+    "description": "Compatibility adapter for deprecated folder color correction."
+  },
+  {
+    "type": "Function",
+    "name": "validate_analysis_inputs",
+    "module": "traitly.fruit_phenotyping._analyzer.analysis",
+    "description": "Validate that the workspace contains detected fruits."
+  },
+  {
+    "type": "Function",
+    "name": "run_morphology_analysis",
+    "module": "traitly.fruit_phenotyping._analyzer.analysis",
+    "description": "Execute morphology analysis and preserve previous color results."
+  },
+  {
+    "type": "Function",
+    "name": "run_color_analysis",
+    "module": "traitly.fruit_phenotyping._analyzer.analysis",
+    "description": "Execute color analysis and store the resulting measurements."
+  },
+  {
+    "type": "Function",
+    "name": "run_single_fruit_masks",
+    "module": "traitly.fruit_phenotyping._analyzer.analysis",
+    "description": "Generate and visualize tissue masks for a selected fruit."
+  },
+  {
+    "type": "Function",
+    "name": "legacy_setup_measurements",
+    "module": "traitly.fruit_phenotyping._analyzer.deprecated",
+    "description": "Execute the legacy measurement setup workflow."
+  },
+  {
+    "type": "Function",
+    "name": "legacy_analyze_folder",
+    "module": "traitly.fruit_phenotyping._analyzer.deprecated",
+    "description": "Compatibility adapter for deprecated folder analysis."
+  },
+  {
+    "type": "Function",
+    "name": "plot_reference_rois",
+    "module": "traitly.fruit_phenotyping._analyzer.helpers",
+    "description": "Plot every detected reference box cropped from the image."
+  },
+  {
+    "type": "Function",
+    "name": "edit_workspace_mask",
+    "module": "traitly.fruit_phenotyping._analyzer.interactive",
+    "description": "Interactively edit the active segmentation mask."
+  },
+  {
+    "type": "Class",
+    "name": "LabelInfo",
+    "module": "traitly.fruit_phenotyping._analyzer.label",
+    "description": "Result of the label detection."
+  },
+  {
+    "type": "Function",
+    "name": "detect_label_roi",
+    "module": "traitly.fruit_phenotyping._analyzer.label",
+    "description": "Detect the label region: YOLO model first, classical detector as fallback."
+  },
+  {
+    "type": "Function",
+    "name": "detect_label_info",
+    "module": "traitly.fruit_phenotyping._analyzer.label",
+    "description": "Detect the label region and, optionally, its text."
+  },
+  {
+    "type": "Function",
+    "name": "run_locule_segmentation",
+    "module": "traitly.fruit_phenotyping._analyzer.pipeline",
+    "description": "Execute optional locule segmentation steps."
+  },
+  {
+    "type": "Function",
+    "name": "run_image_pipeline",
+    "module": "traitly.fruit_phenotyping._analyzer.pipeline",
+    "description": "Execute the analysis pipeline for a single image."
+  },
+  {
+    "type": "Function",
+    "name": "resolve_label",
+    "module": "traitly.fruit_phenotyping._analyzer.references",
+    "description": "Detect the image label and update its reference ROI."
+  },
+  {
+    "type": "Function",
+    "name": "resolve_scale",
+    "module": "traitly.fruit_phenotyping._analyzer.references",
+    "description": "Calculate the spatial scale and update the reference ROI."
+  },
+  {
+    "type": "Function",
+    "name": "resolve_color_checker",
+    "module": "traitly.fruit_phenotyping._analyzer.references",
+    "description": "Detect the color checker and update its reference coordinates."
+  },
+  {
+    "type": "Class",
+    "name": "ScaleInfo",
+    "module": "traitly.fruit_phenotyping._analyzer.scale",
+    "description": "Result of the scale calibration."
+  },
+  {
+    "type": "Function",
+    "name": "calibrate_scale",
+    "module": "traitly.fruit_phenotyping._analyzer.scale",
+    "description": "Calculate the pixel-to-centimetre factor of an image."
+  },
+  {
+    "type": "Function",
+    "name": "remove_reference_regions",
+    "module": "traitly.fruit_phenotyping._analyzer.segmentation",
+    "description": "Remove label, size reference and color checker regions."
+  },
+  {
+    "type": "Function",
+    "name": "build_fruit_mask",
+    "module": "traitly.fruit_phenotyping._analyzer.segmentation",
+    "description": "Build the fruit mask and apply reference removal and erosion."
+  },
+  {
+    "type": "Function",
+    "name": "print_detection_summary",
+    "module": "traitly.fruit_phenotyping._analyzer.segmentation",
+    "description": "Print the number of detected fruits and detection parameters."
+  },
+  {
+    "type": "Function",
+    "name": "validate_locule_mask_inputs",
+    "module": "traitly.fruit_phenotyping._analyzer.segmentation",
+    "description": "Validate inputs required for locule mask generation."
+  },
+  {
+    "type": "Function",
+    "name": "build_locule_mask",
+    "module": "traitly.fruit_phenotyping._analyzer.segmentation",
+    "description": "Build the fused fruit-locule mask from validated inputs."
+  },
+  {
+    "type": "Class",
+    "name": "AnalysisWorkspace",
+    "module": "traitly.fruit_phenotyping._analyzer.workspace",
+    "description": "-"
+  },
+  {
+    "type": "Function",
+    "name": "sanitize_external_config",
+    "module": "traitly.fruit_phenotyping.analysis_parameters",
+    "description": "Remove parameters exclusive to internal fruit analysis."
+  },
+  {
     "type": "Class",
     "name": "FruitAnalyzerParameters",
     "module": "traitly.fruit_phenotyping.analysis_parameters",
     "description": "-"
   },
   {
-    "type": "Function",
-    "name": "normalize_lab_values",
-    "module": "traitly.fruit_phenotyping.color_analysis",
-    "description": "Normalize raw OpenCV Lab channel values to standard ranges."
-  },
-  {
-    "type": "Function",
-    "name": "normalize_hsv_values",
-    "module": "traitly.fruit_phenotyping.color_analysis",
-    "description": "Normalize raw OpenCV HSV channel values to standard ranges."
-  },
-  {
-    "type": "Function",
-    "name": "circular_mean_and_std_hue",
-    "module": "traitly.fruit_phenotyping.color_analysis",
-    "description": "Calculate the circular mean and standard deviation of hue values."
-  },
-  {
-    "type": "Function",
-    "name": "extract_color_features",
-    "module": "traitly.fruit_phenotyping.color_analysis",
-    "description": "Extract summary color statistics from masked pixels of an image."
-  },
-  {
-    "type": "Function",
-    "name": "renumber_fruit_locule_map",
-    "module": "traitly.fruit_phenotyping.color_analysis",
-    "description": "Renumber fruit IDs sequentially from 1 to n."
+    "type": "Class",
+    "name": "ExternalFruitAnalyzerParameters",
+    "module": "traitly.fruit_phenotyping.analysis_parameters",
+    "description": "Parameters for external fruit analysis."
   },
   {
     "type": "Function",
@@ -88,18 +268,6 @@
     "name": "get_single_fruit_masks",
     "module": "traitly.fruit_phenotyping.color_analysis",
     "description": "Generate tissue masks for a single fruit cropped to its bounding box."
-  },
-  {
-    "type": "Function",
-    "name": "visualize_single_fruit_masks",
-    "module": "traitly.fruit_phenotyping.color_analysis",
-    "description": "Display individual binary masks for each tissue of a single fruit."
-  },
-  {
-    "type": "Function",
-    "name": "visualize_single_fruit_overlay",
-    "module": "traitly.fruit_phenotyping.color_analysis",
-    "description": "Display a color overlay of tissue masks on the cropped fruit image."
   },
   {
     "type": "Function",
@@ -163,159 +331,207 @@
   },
   {
     "type": "Class",
-    "name": "FruitConfig",
-    "module": "traitly.fruit_phenotyping.fruit_config",
-    "description": "Configuration parameters for fruit morphological analysis."
-  },
-  {
-    "type": "Function",
-    "name": "analyze_fruits_morphology",
-    "module": "traitly.fruit_phenotyping.fruit_config",
-    "description": "Analyze fruit contours and extract morphological features."
-  },
-  {
-    "type": "Function",
-    "name": "calculate_axes",
-    "module": "traitly.fruit_phenotyping.geometry",
-    "description": "Calculate the major and minor axes of a fruit contour."
-  },
-  {
-    "type": "Function",
-    "name": "rotate_box",
-    "module": "traitly.fruit_phenotyping.geometry",
-    "description": "Calculate the minimum-area rotated bounding box of a contour."
-  },
-  {
-    "type": "Function",
-    "name": "get_fruit_morphology",
-    "module": "traitly.fruit_phenotyping.geometry",
-    "description": "Calculate comprehensive morphological metrics for a fruit contour."
-  },
-  {
-    "type": "Class",
     "name": "FruitInternalAnalyzer",
     "module": "traitly.fruit_phenotyping.internal_analysis",
     "description": "Core analyzer for fruit morphology and color from segmented images."
   },
   {
-    "type": "Function",
-    "name": "create_mask",
-    "module": "traitly.fruit_phenotyping.mask",
-    "description": "Generate a binary mask segmenting foreground objects from an HSV image."
+    "type": "Class",
+    "name": "ImageMetadata",
+    "module": "traitly.fruit_phenotyping.metadata",
+    "description": "Identification and dimensions of an analyzed image."
   },
   {
     "type": "Function",
-    "name": "fill_holes_to_mask",
-    "module": "traitly.fruit_phenotyping.mask",
-    "description": "Fill enclosed holes in a binary mask using flood fill."
+    "name": "analyze_fruits_morphology",
+    "module": "traitly.fruit_phenotyping.morphology.analysis",
+    "description": "Analyze fruit contours and extract morphological features."
   },
   {
     "type": "Function",
-    "name": "apply_convex_hull_to_mask",
-    "module": "traitly.fruit_phenotyping.mask",
-    "description": "Replace each contour in a binary mask with its convex hull."
+    "name": "analyze_single_fruit_morphology",
+    "module": "traitly.fruit_phenotyping.morphology.analysis",
+    "description": "Calculate morphological traits and geometry for a single fruit."
+  },
+  {
+    "type": "Class",
+    "name": "MorphologyConfig",
+    "module": "traitly.fruit_phenotyping.morphology.config",
+    "description": "-"
+  },
+  {
+    "type": "Class",
+    "name": "FruitConfig",
+    "module": "traitly.fruit_phenotyping.morphology.config",
+    "description": "Combined fruit morphology and visualization configuration."
   },
   {
     "type": "Function",
-    "name": "find_fruits",
-    "module": "traitly.fruit_phenotyping.mask",
-    "description": "Detect fruit contours and map each fruit to its internal locules."
+    "name": "calculate_derived_metrics",
+    "module": "traitly.fruit_phenotyping.morphology.derived",
+    "description": "Calculate derived tissue areas and ratios from primary metrics."
   },
   {
     "type": "Function",
-    "name": "merge_locules_func",
-    "module": "traitly.fruit_phenotyping.mask",
-    "description": "Merge spatially close locule contours into single contours."
+    "name": "prepare_fruit_data",
+    "module": "traitly.fruit_phenotyping.morphology.fruit",
+    "description": "Prepare original and optionally transformed contour data for a single fruit."
   },
   {
     "type": "Function",
-    "name": "gamma_contrast",
-    "module": "traitly.fruit_phenotyping.mask",
-    "description": "Apply gamma correction to a luminance channel."
+    "name": "calculate_fruit_metrics",
+    "module": "traitly.fruit_phenotyping.morphology.fruit",
+    "description": "Calculate morphological metrics and geometric data for a fruit."
   },
   {
     "type": "Function",
-    "name": "sigmoid_contrast",
-    "module": "traitly.fruit_phenotyping.mask",
-    "description": "Apply sigmoidal contrast enhancement to a luminance channel."
+    "name": "compute_axes",
+    "module": "traitly.fruit_phenotyping.morphology.geometry",
+    "description": "Calculate the major and minor axes of a fruit contour."
   },
   {
     "type": "Function",
-    "name": "exp_transform",
-    "module": "traitly.fruit_phenotyping.mask",
-    "description": "Apply an exponential transformation to a luminance channel."
+    "name": "calculate_axes",
+    "module": "traitly.fruit_phenotyping.morphology.geometry",
+    "description": "Calculate major and minor axis lengths and optionally"
   },
   {
     "type": "Function",
-    "name": "apply_contrast",
-    "module": "traitly.fruit_phenotyping.mask",
-    "description": "Apply contrast enhancement to the L channel of a BGR image."
+    "name": "compute_rotated_box",
+    "module": "traitly.fruit_phenotyping.morphology.geometry",
+    "description": "Calculate the minimum-area rotated bounding box of a contour."
   },
   {
     "type": "Function",
-    "name": "generate_l_channel_histogram",
-    "module": "traitly.fruit_phenotyping.mask",
+    "name": "rotate_box",
+    "module": "traitly.fruit_phenotyping.morphology.geometry",
     "description": "-"
   },
   {
     "type": "Function",
-    "name": "create_mask_locules",
-    "module": "traitly.fruit_phenotyping.mask",
-    "description": "Generate a fused binary mask containing fruits with their internal locules."
-  },
-  {
-    "type": "Function",
-    "name": "generate_scatter_plot",
-    "module": "traitly.fruit_phenotyping.mask",
-    "description": "Display a scatterplot of pixel colors in HSV channel pairs."
-  },
-  {
-    "type": "Function",
-    "name": "interactive_mask_editor",
-    "module": "traitly.fruit_phenotyping.mask",
-    "description": "Open an interactive window to manually edit a binary mask by drawing polygons."
+    "name": "get_fruit_morphology",
+    "module": "traitly.fruit_phenotyping.morphology.geometry",
+    "description": "Calculate comprehensive morphological metrics for a fruit contour."
   },
   {
     "type": "Function",
     "name": "calculate_fruit_centroids",
-    "module": "traitly.fruit_phenotyping.processing",
-    "description": "Calculate the centroid of each contour in a list."
+    "module": "traitly.fruit_phenotyping.morphology.geometry",
+    "description": "-"
   },
   {
     "type": "Function",
     "name": "precalculate_locules_data",
-    "module": "traitly.fruit_phenotyping.processing",
+    "module": "traitly.fruit_phenotyping.morphology.locules",
     "description": "Precalculate geometric properties for a set of locule contours."
   },
   {
     "type": "Function",
-    "name": "get_fruit_contour",
-    "module": "traitly.fruit_phenotyping.processing",
-    "description": "Extract and optionally transform a fruit contour."
+    "name": "calculate_locule_statistics",
+    "module": "traitly.fruit_phenotyping.morphology.locules",
+    "description": "Calculate area and circularity statistics for a set of locules."
+  },
+  {
+    "type": "Function",
+    "name": "process_locules",
+    "module": "traitly.fruit_phenotyping.morphology.locules",
+    "description": "Calculate locule geometry, filter locules by area and compute"
+  },
+  {
+    "type": "Function",
+    "name": "calculate_internal_cavity_area",
+    "module": "traitly.fruit_phenotyping.morphology.pericarp",
+    "description": "Calculate the total area enclosed by the internal cavity contour (internal flesh + locules)."
   },
   {
     "type": "Function",
     "name": "calculate_pericarp_thickness_radial",
-    "module": "traitly.fruit_phenotyping.processing",
+    "module": "traitly.fruit_phenotyping.morphology.pericarp",
     "description": "Estimate pericarp thickness and fruit lobedness using radial ray sampling."
   },
   {
     "type": "Function",
-    "name": "get_internal_pericarp_contour",
-    "module": "traitly.fruit_phenotyping.processing",
+    "name": "calculate_pericarp_metrics",
+    "module": "traitly.fruit_phenotyping.morphology.pericarp",
+    "description": "Calculate internal cavity area and pericarp thickness metrics"
+  },
+  {
+    "type": "Class",
+    "name": "AxisResult",
+    "module": "traitly.fruit_phenotyping.morphology.structures",
     "description": "-"
   },
   {
-    "type": "Function",
-    "name": "get_internal_pericarp_area",
-    "module": "traitly.fruit_phenotyping.processing",
+    "type": "Class",
+    "name": "BoundingBoxResult",
+    "module": "traitly.fruit_phenotyping.morphology.structures",
     "description": "-"
   },
   {
+    "type": "Class",
+    "name": "FruitData",
+    "module": "traitly.fruit_phenotyping.morphology.structures",
+    "description": "-"
+  },
+  {
+    "type": "Class",
+    "name": "FruitMetricsResult",
+    "module": "traitly.fruit_phenotyping.morphology.structures",
+    "description": "-"
+  },
+  {
+    "type": "Class",
+    "name": "LoculeData",
+    "module": "traitly.fruit_phenotyping.morphology.structures",
+    "description": "Geometric properties of an individual locule."
+  },
+  {
+    "type": "Class",
+    "name": "LoculeMetricsResult",
+    "module": "traitly.fruit_phenotyping.morphology.structures",
+    "description": "Processed locules and their morphological results."
+  },
+  {
+    "type": "Class",
+    "name": "PericarpMetricsResult",
+    "module": "traitly.fruit_phenotyping.morphology.structures",
+    "description": "Morphological metrics and internal contour of a single fruit."
+  },
+  {
+    "type": "Class",
+    "name": "FruitMorphologyResult",
+    "module": "traitly.fruit_phenotyping.morphology.structures",
+    "description": "Complete morphological results and geometry of a single fruit."
+  },
+  {
     "type": "Function",
-    "name": "annotate_all_fruits",
-    "module": "traitly.fruit_phenotyping.processing",
-    "description": "Draw contours and text annotations for all fruits in a single pass."
+    "name": "get_unique_locule_counts",
+    "module": "traitly.fruit_phenotyping.morphology.symmetry",
+    "description": "Extract the sorted unique locule counts across all fruits."
+  },
+  {
+    "type": "Function",
+    "name": "precompute_ideal_angles",
+    "module": "traitly.fruit_phenotyping.morphology.symmetry",
+    "description": "Precompute shifted ideal angle matrices for each unique locule count"
+  },
+  {
+    "type": "Function",
+    "name": "angular_symmetry",
+    "module": "traitly.fruit_phenotyping.morphology.symmetry",
+    "description": "Calculate angular symmetry of the locule arrangement around the fruit centroid."
+  },
+  {
+    "type": "Function",
+    "name": "radial_symmetry",
+    "module": "traitly.fruit_phenotyping.morphology.symmetry",
+    "description": "Calculate radial symmetry of locule arrangement using the CV of distances."
+  },
+  {
+    "type": "Function",
+    "name": "calculate_symmetry_metrics",
+    "module": "traitly.fruit_phenotyping.morphology.symmetry",
+    "description": "Calculate angular and radial symmetry scores for a fruit's locules."
   },
   {
     "type": "Class",
@@ -325,27 +541,207 @@
   },
   {
     "type": "Function",
-    "name": "get_unique_locule_counts",
-    "module": "traitly.fruit_phenotyping.symmetry",
-    "description": "Extract the sorted unique locule counts across all fruits."
+    "name": "transform_contour",
+    "module": "traitly.fruit_phenotyping.segmentation.contours",
+    "description": "Optionally transform a contour."
   },
   {
     "type": "Function",
-    "name": "precompute_ideal_angles",
-    "module": "traitly.fruit_phenotyping.symmetry",
-    "description": "Precompute shifted ideal angle matrices for each unique locule count"
+    "name": "get_internal_pericarp_contour",
+    "module": "traitly.fruit_phenotyping.segmentation.contours",
+    "description": "-"
   },
   {
     "type": "Function",
-    "name": "angular_symmetry",
-    "module": "traitly.fruit_phenotyping.symmetry",
-    "description": "Calculate angular symmetry of the locule arrangement around the fruit centroid."
+    "name": "contour_pixel_area",
+    "module": "traitly.fruit_phenotyping.segmentation.contours",
+    "description": "Pixels inside the filled contour (boundary included)."
   },
   {
     "type": "Function",
-    "name": "radial_symmetry",
-    "module": "traitly.fruit_phenotyping.symmetry",
-    "description": "Calculate radial symmetry of locule arrangement using the CV of distances."
+    "name": "locule_pixel_area",
+    "module": "traitly.fruit_phenotyping.segmentation.contours",
+    "description": "Exact hole pixels: filled locule contour AND mask == 0."
+  },
+  {
+    "type": "Function",
+    "name": "create_mask",
+    "module": "traitly.fruit_phenotyping.segmentation.mask",
+    "description": "Create a binary foreground mask from an HSV image."
+  },
+  {
+    "type": "Function",
+    "name": "fill_holes_to_mask",
+    "module": "traitly.fruit_phenotyping.segmentation.mask",
+    "description": "Fill enclosed holes in a binary mask using flood fill."
+  },
+  {
+    "type": "Function",
+    "name": "apply_convex_hull_to_mask",
+    "module": "traitly.fruit_phenotyping.segmentation.mask",
+    "description": "Replace each contour in a binary mask with its convex hull."
+  },
+  {
+    "type": "Function",
+    "name": "find_fruits",
+    "module": "traitly.fruit_phenotyping.segmentation.mask",
+    "description": "Detect fruit contours and map each fruit to its internal locules."
+  },
+  {
+    "type": "Function",
+    "name": "merge_locules_func",
+    "module": "traitly.fruit_phenotyping.segmentation.mask",
+    "description": "Merge spatially close locule contours into single contours."
+  },
+  {
+    "type": "Function",
+    "name": "gamma_contrast",
+    "module": "traitly.fruit_phenotyping.segmentation.mask",
+    "description": "Apply gamma correction to a luminance channel."
+  },
+  {
+    "type": "Function",
+    "name": "sigmoid_contrast",
+    "module": "traitly.fruit_phenotyping.segmentation.mask",
+    "description": "Apply sigmoidal contrast enhancement to a luminance channel."
+  },
+  {
+    "type": "Function",
+    "name": "exp_transform",
+    "module": "traitly.fruit_phenotyping.segmentation.mask",
+    "description": "Apply an exponential transformation to a luminance channel."
+  },
+  {
+    "type": "Function",
+    "name": "apply_contrast",
+    "module": "traitly.fruit_phenotyping.segmentation.mask",
+    "description": "Apply contrast enhancement to the L channel of a BGR image."
+  },
+  {
+    "type": "Function",
+    "name": "generate_l_channel_histogram",
+    "module": "traitly.fruit_phenotyping.segmentation.mask",
+    "description": "-"
+  },
+  {
+    "type": "Function",
+    "name": "create_mask_locules",
+    "module": "traitly.fruit_phenotyping.segmentation.mask",
+    "description": "Generate a fused binary mask containing fruits with their internal locules."
+  },
+  {
+    "type": "Function",
+    "name": "generate_scatter_plot",
+    "module": "traitly.fruit_phenotyping.segmentation.mask",
+    "description": "Display a scatterplot of pixel colors in HSV channel pairs."
+  },
+  {
+    "type": "Function",
+    "name": "interactive_mask_editor",
+    "module": "traitly.fruit_phenotyping.segmentation.mask",
+    "description": "Open an interactive window to manually edit a binary mask by drawing polygons."
+  },
+  {
+    "type": "Class",
+    "name": "TissueMasksResult",
+    "module": "traitly.fruit_phenotyping.segmentation.tissue_mask",
+    "description": "-"
+  },
+  {
+    "type": "Function",
+    "name": "build_fruit_tissue_masks",
+    "module": "traitly.fruit_phenotyping.segmentation.tissue_mask",
+    "description": "Generate tissue-specific binary masks within a fruit ROI."
+  },
+  {
+    "type": "Function",
+    "name": "visualize_single_fruit_masks",
+    "module": "traitly.fruit_phenotyping.segmentation.tissues",
+    "description": "Display individual binary masks for each tissue of a single fruit."
+  },
+  {
+    "type": "Function",
+    "name": "visualize_single_fruit_overlay",
+    "module": "traitly.fruit_phenotyping.segmentation.tissues",
+    "description": "Display a color overlay of tissue masks on the cropped fruit image."
+  },
+  {
+    "type": "Function",
+    "name": "draw_axes",
+    "module": "traitly.fruit_phenotyping.visualization.annotations",
+    "description": "Draw the major and minor axes on an image in-place."
+  },
+  {
+    "type": "Function",
+    "name": "draw_rotated_box",
+    "module": "traitly.fruit_phenotyping.visualization.annotations",
+    "description": "Draw the rotated bounding box on an image in-place."
+  },
+  {
+    "type": "Function",
+    "name": "draw_fruit",
+    "module": "traitly.fruit_phenotyping.visualization.annotations",
+    "description": "Draw the fruit contour and optionally its centroid in-place."
+  },
+  {
+    "type": "Function",
+    "name": "draw_locules",
+    "module": "traitly.fruit_phenotyping.visualization.annotations",
+    "description": "Draw locule contours and optionally their centroids in-place."
+  },
+  {
+    "type": "Function",
+    "name": "draw_internal_pericarp",
+    "module": "traitly.fruit_phenotyping.visualization.annotations",
+    "description": "Draw the internal pericarp contour on an image in-place."
+  },
+  {
+    "type": "Function",
+    "name": "draw_fruit_label",
+    "module": "traitly.fruit_phenotyping.visualization.annotations",
+    "description": "Draw a fruit identification label with a semi-transparent background."
+  },
+  {
+    "type": "Function",
+    "name": "annotate_fruit",
+    "module": "traitly.fruit_phenotyping.visualization.annotations",
+    "description": "Annotate a single fruit in-place using previously available geometry."
+  },
+  {
+    "type": "Function",
+    "name": "annotate_all_fruits",
+    "module": "traitly.fruit_phenotyping.visualization.annotations",
+    "description": "Annotate all detected fruits using their original segmentation contours."
+  },
+  {
+    "type": "Class",
+    "name": "VisualizationConfig",
+    "module": "traitly.fruit_phenotyping.visualization.config",
+    "description": "-"
+  },
+  {
+    "type": "Function",
+    "name": "draw_detections",
+    "module": "traitly.fruit_phenotyping.visualization.detections",
+    "description": "Create an annotated image copy with the detected fruits and their internal regions."
+  },
+  {
+    "type": "Function",
+    "name": "plot_detections",
+    "module": "traitly.fruit_phenotyping.visualization.detections",
+    "description": "Display detected fruits and their internal regions."
+  },
+  {
+    "type": "Function",
+    "name": "visualize_single_fruit_masks",
+    "module": "traitly.fruit_phenotyping.visualization.tissues",
+    "description": "Display individual binary masks for each tissue of a single fruit."
+  },
+  {
+    "type": "Function",
+    "name": "visualize_single_fruit_overlay",
+    "module": "traitly.fruit_phenotyping.visualization.tissues",
+    "description": "Display a color overlay of tissue masks on the cropped fruit image."
   },
   {
     "type": "Function",
@@ -435,7 +831,7 @@
     "type": "Function",
     "name": "detect_qr",
     "module": "traitly.utils.label",
-    "description": "Detect and decode a QR code from an image."
+    "description": "-"
   },
   {
     "type": "Function",
@@ -448,6 +844,12 @@
     "name": "detect_label_box_yolo",
     "module": "traitly.utils.label",
     "description": "Detect label ROIs using a YOLOv8 model."
+  },
+  {
+    "type": "Function",
+    "name": "resolve_config",
+    "module": "traitly.utils.manage_params",
+    "description": "Resolve configuration from a dictionary or JSON file."
   },
   {
     "type": "Class",

@@ -1,4 +1,4 @@
-::: traitly.fruit_phenotyping.mask
+::: traitly.fruit_phenotyping.segmentation.mask
     options:
       inherited_members: false
       filters:
