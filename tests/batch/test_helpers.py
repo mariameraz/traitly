@@ -1,9 +1,5 @@
 import multiprocessing as mp
-from traitly.utils.validation import _validate_num_cores
-
-################################################################
-### Validate num_cores for multiprocessing in batch analysis
-################################################################
+from traitly.batch.helpers import _validate_num_cores
 
 def test_validate_num_cores_zero():
     cores, msg = _validate_num_cores(0)

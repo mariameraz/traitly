@@ -1,22 +1,13 @@
-# traitly/utils/validators.py
+# traitly/utils/validation.py
 
-# ============================================================================
-# STANDARD LIBRARY
-# ============================================================================
 from typing import Optional
 import os
 from pathlib import Path
 import multiprocessing as mp
 
-# ============================================================================
-# THIRD-PARTY
-# ============================================================================
 import numpy as np
 
-# ============================================================================
-# INTERNAL
-# ============================================================================
-from traitly.utils.constants import valid_extensions
+from .constants import valid_extensions
 
 def _validate_color_image(
     img: np.ndarray,
@@ -54,8 +45,7 @@ def _validate_color_image(
 def _validate_path_exists(
     path: str,
     makedir: bool = False,
-    base_name: Optional[str] = "Results"
-):
+    base_name: Optional[str] = "Results"):
     """
     Validate that a path exists.
 
@@ -85,8 +75,7 @@ def _validate_path_exists(
     if not os.path.exists(path):
         raise FileNotFoundError(
             f"The path does not exist: {path}\n"
-            f"Verify that the file exists and the path is correct."
-        )
+            f"Verify that the file exists and the path is correct.")
 
     return path
 
@@ -95,38 +84,4 @@ def _validate_img_suffix(path):
     if abs_path.suffix.lower() not in valid_extensions:
         raise ValueError(
             f"No valid image format: '{abs_path.suffix.lower()}' -> "
-            f"Supported formats are: {valid_extensions}"
-        )
-
-def _validate_num_cores(
-    num_cores: Optional[int] = None
-):
-    max_cores = mp.cpu_count()
-
-    if num_cores <= 0:
-        num_cores_message = f"    > num_cores: {num_cores} must be at least 1. Using num_cores=1 instead."
-        num_cores = 1
-    elif num_cores > max_cores:
-        num_cores_message = f"    > num_cores: {num_cores} exceeds system cores ({max_cores}). Using {max_cores} instead."
-        num_cores = max_cores
-    else:
-        num_cores_message = None
-
-    return num_cores, num_cores_message
-
-def _valid_images_in_folder(folder_path: str):
-
-    img_paths = sorted(
-        [
-            os.path.join(folder_path, f)
-            for f in os.listdir(folder_path)
-            if Path(f).suffix.lower() in valid_extensions
-        ]
-    )
-
-    if not img_paths:
-        raise ValueError(
-            f"No valid images found in: {folder_path}. Valid image extensions include: {valid_extensions}"
-        )
-
-    return img_paths
+            f"Supported formats are: {valid_extensions}")

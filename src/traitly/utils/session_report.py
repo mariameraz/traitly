@@ -8,32 +8,18 @@ exporting the processing parameters used in each stage of the fruit
 phenotyping pipeline, supporting reproducibility and traceability.
 """
 
-# ============================================================================
-# STANDARD LIBRARY
-# ============================================================================
 import json
 from dataclasses import asdict, dataclass, field
 from typing import Any, Dict
 import os
 
-# ============================================================================
-# INTERNAL IMPORTS
-# ============================================================================
-from traitly.utils.environment import (
-    get_package_versions,
-    get_system_metadata,
-    get_session_metadata
-)
-
+from traitly.utils.environment import get_package_versions, get_system_metadata, get_session_metadata
 
 
 @dataclass
 class AnalysisParameters:
     """
     Base class for analysis parameter tracking and reporting.
-
-    Subclasses must implement :meth:`_get_sections` to define which
-    parameter dictionaries are included in the formatted report.
     """
 
     input_params: Dict[str, Any] = field(default_factory=dict)

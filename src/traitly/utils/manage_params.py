@@ -1,4 +1,4 @@
-# traitly/utils/manage_json.py
+# traitly/utils/manage_params.py
 import os
 import copy
 import json

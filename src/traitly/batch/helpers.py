@@ -2,12 +2,14 @@
 from typing import Optional, Tuple, List, Dict
 from datetime import datetime
 import json
+from pathlib import Path
 
 import os
 import multiprocessing as mp
 
-from traitly.utils.validation import _validate_path_exists, _validate_num_cores, _valid_images_in_folder
-from traitly.utils.environment import get_system_metadata, get_session_metadata
+from ..utils.constants import valid_extensions
+from ..utils.validation import _validate_path_exists
+from ..utils.environment import get_system_metadata, get_session_metadata
 
 def _get_mp_context():
     """Returns 'spawn' if CUDA is available, otherwise None (default:fork)."""
@@ -18,6 +20,34 @@ def _get_mp_context():
     except ImportError:
         pass
     return None
+
+def _validate_num_cores(
+    num_cores: Optional[int] = None):
+    max_cores = mp.cpu_count()
+
+    if num_cores <= 0:
+        num_cores_message = f"    > num_cores: {num_cores} must be at least 1. Using num_cores=1 instead."
+        num_cores = 1
+    elif num_cores > max_cores:
+        num_cores_message = f"    > num_cores: {num_cores} exceeds system cores ({max_cores}). Using {max_cores} instead."
+        num_cores = max_cores
+    else:
+        num_cores_message = None
+
+    return num_cores, num_cores_message
+
+
+def _valid_images_in_folder(folder_path: str):
+    img_paths = sorted(
+        [os.path.join(folder_path, f) for f in os.listdir(folder_path)
+            if Path(f).suffix.lower() in valid_extensions])
+
+    if not img_paths:
+        raise ValueError(
+            f"No valid images found in: {folder_path}. "
+            "Valid image extensions include: {valid_extensions}")
+
+    return img_paths
 
 def _setup_batch(
     is_directory: bool,
