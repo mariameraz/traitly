@@ -40,7 +40,6 @@ def pdf_to_img(
     pdf_path: str,
     dpi: int = 150,
     output_path: Optional[str] = None,
-    num_cores: Optional[int] = None,
     verbose: bool = True,
     detect_qr: bool = False,
     output_format: str = "jpg",
@@ -63,9 +62,6 @@ def pdf_to_img(
         Directory to save output images. If ``None``, a subdirectory
         ``Images_from_PDF/`` is created next to the input PDF (or inside
         the input folder for batch mode). Default is ``None``.
-    num_cores : int or None, optional
-        Reserved for future parallel processing. Currently unused.
-        Default is ``None``.
     verbose : bool, optional
         If True, print progress and summary messages. Default is True.
     detect_qr : bool, optional
@@ -120,8 +116,7 @@ def pdf_to_img(
             output_path=output_path,
             verbose=verbose,
             detect_qr=detect_qr,
-            output_format=output_format,
-            num_cores=num_cores,
+            output_format=output_format
         )
     elif os.path.isfile(pdf_path):
         return _process_single(
@@ -130,8 +125,7 @@ def pdf_to_img(
             output_path=output_path,
             verbose=verbose,
             detect_qr=detect_qr,
-            output_format=output_format,
-            num_cores=num_cores,
+            output_format=output_format
         )
     else:
         raise ValueError(f"Path not found: {pdf_path}")
@@ -147,7 +141,6 @@ def _process_folder(
     verbose: bool,
     detect_qr: bool,
     output_format: str,
-    num_cores: Optional[int] = None,
 ) -> List[str]:
     """Process all PDFs found in a folder."""
 
@@ -176,7 +169,6 @@ def _process_folder(
             verbose=False,
             detect_qr=detect_qr,
             output_format=output_format,
-            num_cores=num_cores,
         )
         all_saved_paths.extend(paths)
 
@@ -191,8 +183,6 @@ def _process_folder(
         print(f"    – Images extracted: {len(all_saved_paths)}")
         if qr_detected > 0:
             print(f"    – QR detected: {qr_detected}/{len(all_saved_paths)} img(s)")
-        if num_cores is not None:
-            print(f"    – num_cores: {num_cores}")
         print(f"    – Results folder: {os.path.abspath(final_dir)}")
 
     return all_saved_paths
@@ -205,7 +195,6 @@ def _process_single(
     verbose: bool,
     detect_qr: bool,
     output_format: str,
-    num_cores: Optional[int] = None,
 ) -> List[str]:
     """Process a single PDF file and convert each page to an image."""
     pdf_path = Path(pdf_path)
@@ -265,8 +254,6 @@ def _process_single(
             print(f"    – Images extracted: {len(saved_paths)}")
             if detect_qr:
                 print(f"    – QR detected: {qr_detected}/{len(saved_paths)} img(s)")
-            if num_cores is not None:
-                print(f"    – num_cores: {num_cores}")
             print(f"    – Results folder: {out_dir}")
 
         return saved_paths
