@@ -13,8 +13,7 @@ license-files = ["LICENSE*"]
 
 authors = [
   {name = "Maria Alejandra Torres Meraz", email = "ma.torresmeraz@gmail.com"},
-  {name = "Hector Lopez Moreno", email = "hectorlpzmno@gmail.com"}
-]
+  {name = "Hector Lopez Moreno", email = "hectorlpzmno@gmail.com"}]
 
 dependencies = [
   "opencv-contrib-python",
@@ -30,14 +29,16 @@ dependencies = [
   "ipython",
   "scikit-learn",
   "colour-science",
-  "zxing-cpp"
-]
+  "zxing-cpp"]
 
 keywords = [
   "plant-phenotyping",
   "fruit-morphology",
-  "plant-breeding"
-]
+  "plant-breeding",
+  "agriculture",
+  "color-correction",
+  "color-analysis",
+  "morphometrics"]
 
 classifiers = [
   "Development Status :: 4 - Beta",
@@ -50,18 +51,13 @@ classifiers = [
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
   "Intended Audience :: Science/Research",
-  "Topic :: Scientific/Engineering :: Image Processing",
-]
+  "Topic :: Scientific/Engineering :: Image Processing"]
 
 [project.optional-dependencies]
 pdf = ["PyMuPDF"]
 app = ["PyMuPDF", "shiny >= 1.7.0"]
 
-dev = [
-    "pytest",
-    "pytest-cov",
-    "ruff"
-]
+dev = ["pytest", "pytest-cov", "ruff"]
 
 [project.scripts]
 traitly = "traitly.cli:main"
@@ -78,16 +74,13 @@ Demo = "https://huggingface.co/spaces/mariameraz/traitly"
 packages = ["src/traitly"]
 
 [tool.hatch.build]
-include = [
-    "src/traitly/**",
-    "README.md",
-    "LICENSE*"
-]
+include = ["src/traitly/**", "README.md", "LICENSE*"]
 artifacts = ["src/traitly/package_data/models/*.pt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 filterwarnings = ["ignore::DeprecationWarning"]
+markers = ["slow: marks tests as slow"]
 
 [tool.coverage.run]
 source = ["src/traitly"]
