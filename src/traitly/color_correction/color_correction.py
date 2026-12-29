@@ -256,7 +256,7 @@ class ColorCorrection:
     def save_parameters(self, output_path=None):
         _save_parameters(self.input_path, self._parameters, output_path)
 
-    def process_single_file(self, config=None):
+    def _run_correction_pipeline(self, config=None):
         config = config or {}
         error_dict = None
 
@@ -284,7 +284,7 @@ class ColorCorrection:
 
         self.load_image(plot=False)
 
-        error = self.process_single_file(config=config)
+        error = self._run_correction_pipeline(config=config)
 
         if error is not None:
             return ImageAnalysisResult(error=error["status"])
