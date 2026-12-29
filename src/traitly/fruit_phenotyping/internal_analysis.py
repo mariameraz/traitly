@@ -608,76 +608,8 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         if display_table:
             return self.results.color_results
 
-
-
     ##########################################################################################
     #                                     BATCH ANALYSIS
-
-    ##########################################################################################
-    # PRocess a single file (needed for analyze_folder)
-    ##########################################################################################
-    def process_single_file(
-        self,
-        config: Optional[Dict] = None,
-        json_path: Optional[str] = None,
-        analyze_morphology: bool = True,
-        analyze_color: bool = True,
-        save_image: bool = False,
-        output_path: Optional[str] = None) -> Tuple[
-        Optional[pd.DataFrame],
-        Optional[pd.DataFrame],
-        Optional[Dict],
-        int,
-        Optional[np.ndarray],
-    ]:
-        """
-        Run the full analysis pipeline on the already-loaded image.
-
-        ... deprecated:: 0.4.0
-            Use :class:`~traitly.batch.BatchAnalyzer` instead.
-
-        Parameters
-        ----------
-        config : dict or None, optional
-            Analysis configuration dictionary. Ignored if ``json_path`` is
-            provided. Default is None.
-        json_path : str or None, optional
-            Path to a JSON configuration file. Takes precedence over ``config``
-            if the file exists. Default is None.
-        analyze_morphology : bool, optional
-            If True, run :meth:`analyze_morphology`. Default is True.
-        analyze_color : bool, optional
-            If True, run :meth:`analyze_color`. Default is True.
-        save_image : bool, optional
-            If True, save the annotated result image to ``output_path``.
-            Default is False.
-        output_path : str or None, optional
-            Directory where the annotated image is saved when
-            ``save_image=True``. Defaults to the directory of
-            :attr:`img_path`.
-
-        Returns
-        -------
-        tuple
-            ``(df_morphology, df_color, error_dict, n_fruits, annotated_img)``
-            where:
-
-            - ``df_morphology`` – morphology results DataFrame or ``None``.
-            - ``df_color`` – color results DataFrame or ``None``.
-            - ``error_dict`` – dict with ``'filename'`` and ``'status'`` on
-            failure, otherwise ``None``.
-            - ``n_fruits`` – number of fruits detected (0 on failure).
-            - ``annotated_img`` – annotated BGR image or ``None``.
-        """
-        return run_image_pipeline(
-            analyzer=self,
-            config=config,
-            include_internal_steps=True,
-            analyze_morphology=analyze_morphology,
-            analyze_color=analyze_color,
-            save_image=save_image,
-            output_path=output_path)
-
     def analyze_folder(
         self,
         analyze_morphology: bool = True,

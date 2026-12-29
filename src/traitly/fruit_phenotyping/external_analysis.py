@@ -432,27 +432,6 @@ class FruitExternalAnalyzer(_BaseFruitAnalyzer):
         if display_table:
             return self.results.color_results
 
-    def process_single_file(
-        self,
-        config: Optional[Dict] = None,
-        json_path: Optional[str] = None,
-        analyze_morphology: bool = True,
-        analyze_color: bool = True,
-        save_image: bool = False,
-        output_path: Optional[str] = None
-    ) -> Tuple[Optional[pd.DataFrame], Optional[pd.DataFrame], Optional[Dict], int, Optional[np.ndarray]]:
-        """Run the external analysis pipeline for a single image."""
-
-        return run_image_pipeline(
-            analyzer=self,
-            config=config,
-            include_internal_steps=False, # <- Keep this always False to obtain only fruit metrics
-            analyze_morphology=analyze_morphology,
-            analyze_color=analyze_color,
-            save_image=save_image,
-            output_path=output_path)
-
-
     ##########################################################################################
     #                                     BATCH ANALYSIS
 
