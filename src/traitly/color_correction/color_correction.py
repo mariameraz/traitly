@@ -331,7 +331,7 @@ class ColorCorrection:
         num_components: Optional[int] = None,
         max_iterations: Optional[int] = None,
         scaler=None,
-        num_cores: int = 1,
+        num_workers: int = 1,
         verbose: bool = True,
         json_path: Optional[str] = None,
         config: Optional[Dict] = None,

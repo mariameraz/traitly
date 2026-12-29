@@ -45,7 +45,7 @@ def iter_image_results(
     config,
     analysis_options,
     save_images,
-    num_cores):
+    num_workers):
     """Yield image results using sequential or parallel processing."""
 
     worker = partial(
@@ -56,17 +56,17 @@ def iter_image_results(
         save_images=save_images)
 
     # Sequential processing
-    if num_cores == 1:
+    if num_workers == 1:
         for img_path in img_paths:
             yield worker(img_path)
 
         return
 
     # Parallel processing
-    max_pending = num_cores * 4
+    max_pending = num_workers * 4
     img_iter = iter(img_paths)
 
-    with ProcessPoolExecutor(max_workers=num_cores, mp_context=_get_mp_context()) as executor:
+    with ProcessPoolExecutor(max_workers=num_workers, mp_context=_get_mp_context()) as executor:
         pending = set()
 
         for _ in range(min(max_pending, len(img_paths))):

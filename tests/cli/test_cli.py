@@ -26,10 +26,10 @@ def test_fruit_external():
     args = parser.parse_args(['fruit_external', '-i', 'tests/data/external/'])
     assert args.command == 'fruit_external'
 
-def test_default_num_cores():
+def test_default_num_workers():
     parser = create_parser()
     args = parser.parse_args(['fruit_internal', '-i', 'tests/data/internal/'])
-    assert args.num_cores == 1
+    assert args.num_workers == 1
 
 def test_mutually_exclusive():
     parser = create_parser()

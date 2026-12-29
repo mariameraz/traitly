@@ -41,7 +41,7 @@ class BatchAnalyzer:
         config=None,
         analysis_options=None,
         output_path=None,
-        num_cores=1,
+        num_workers=1,
         save_images=True,
         verbose=True) -> None:
         """Prepare and execute a batch analysis."""
@@ -64,7 +64,7 @@ class BatchAnalyzer:
                 json_path=json_path,
                 analysis_options=analysis_options,
                 output_path=output_path,
-                num_cores=num_cores,
+                num_workers=num_workers,
                 save_images=save_images,
                 verbose=verbose)
 
@@ -75,23 +75,23 @@ class BatchAnalyzer:
         json_path,
         analysis_options,
         output_path,
-        num_cores,
+        num_workers,
         save_images,
         verbose) -> None:
 
-        (folder_path, self.output_path, num_cores, num_cores_message, img_paths) = _setup_batch(
+        (folder_path, self.output_path, num_workers, num_workers_message, img_paths) = _setup_batch(
             is_directory=os.path.isdir(self.input_path),
             input_path=self.input_path,
             output_path=output_path,
-            num_cores=num_cores)
+            num_workers=num_workers)
 
         session_start = datetime.now()
 
         _print_batch_header(
             folder_path=folder_path,
             img_paths=img_paths,
-            num_cores=num_cores,
-            num_cores_message=num_cores_message,
+            num_workers=num_workers,
+            num_workers_message=num_workers_message,
             verbose=verbose,
             json_path=json_path,
             extra_lines=[
@@ -112,23 +112,23 @@ class BatchAnalyzer:
 
         try:
             self._collect_results(
-                num_cores=num_cores,
+                num_workers=num_workers,
                 **loop_options)
 
         except Exception as e:
 
             mp_errors = ("spawn", "fork", "bootstrapping", "CUDA")
 
-            if num_cores == 1 or not any(
+            if num_workers == 1 or not any(
                 msg in str(e) for msg in mp_errors):
                 raise
 
             if verbose:
                 print("\nMultiprocessing failed. Falling back to single-core processing.")
 
-            num_cores = 1
+            num_workers = 1
 
-            self._collect_results(num_cores=num_cores, **loop_options)
+            self._collect_results(num_workers=num_workers, **loop_options)
 
         self._save_tables()
 
@@ -139,7 +139,7 @@ class BatchAnalyzer:
             json_path=json_path,
             config=config,
             analysis_options=analysis_options,
-            num_cores=num_cores,
+            num_workers=num_workers,
             save_images=save_images)
 
         if verbose:
@@ -158,7 +158,7 @@ class BatchAnalyzer:
         config,
         analysis_options,
         save_images,
-        num_cores,
+        num_workers,
         verbose):
 
         tables = defaultdict(list)
@@ -174,7 +174,7 @@ class BatchAnalyzer:
             config=config,
             analysis_options=analysis_options,
             save_images=save_images,
-            num_cores=num_cores)
+            num_workers=num_workers)
 
         for filename, elapsed, result in tqdm(
             iterator,
@@ -248,7 +248,7 @@ class BatchAnalyzer:
         json_path,
         config,
         analysis_options,
-        num_cores,
+        num_workers,
         save_images):
 
         extra_session_lines = [f"images saved         : {self.saved_images}"]
@@ -265,7 +265,7 @@ class BatchAnalyzer:
             output_path=self.output_path,
             img_paths=img_paths,
             errors=self.errors,
-            num_cores=num_cores,
+            num_workers=num_workers,
             json_path=json_path,
             extra_session_lines=extra_session_lines,
             extra_batch_lines=extra_batch_lines)

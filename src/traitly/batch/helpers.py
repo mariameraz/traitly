@@ -21,20 +21,20 @@ def _get_mp_context():
         pass
     return None
 
-def _validate_num_cores(
-    num_cores: Optional[int] = None):
-    max_cores = mp.cpu_count()
+def _validate_num_workers(
+    num_workers: Optional[int] = None):
+    max_workers = mp.cpu_count()
 
-    if num_cores <= 0:
-        num_cores_message = f"    > num_cores: {num_cores} must be at least 1. Using num_cores=1 instead."
-        num_cores = 1
-    elif num_cores > max_cores:
-        num_cores_message = f"    > num_cores: {num_cores} exceeds system cores ({max_cores}). Using {max_cores} instead."
-        num_cores = max_cores
+    if num_workers <= 0:
+        num_workers_message = f"    > num_workers: {num_workers} must be at least 1. Using num_workers=1 instead."
+        num_workers = 1
+    elif num_workers > max_workers:
+        num_workers_message = f"    > num_workers: {num_workers} exceeds system cores ({max_workers}). Using {max_workers} instead."
+        num_workers = max_workers
     else:
-        num_cores_message = None
+        num_workers_message = None
 
-    return num_cores, num_cores_message
+    return num_workers, num_workers_message
 
 
 def _valid_images_in_folder(folder_path: str):
@@ -53,7 +53,7 @@ def _setup_batch(
     is_directory: bool,
     input_path: str,
     output_path: Optional[str],
-    num_cores: int) -> Tuple[str, str, int, Optional[str], List[str]]:
+    num_workers: int) -> Tuple[str, str, int, Optional[str], List[str]]:
 
     if not is_directory:
         raise ValueError("analyze_folder() requires a directory path, not a single file.")
@@ -61,7 +61,7 @@ def _setup_batch(
     folder_path = input_path
     _validate_path_exists(folder_path, makedir = False)
 
-    num_cores, num_cores_message = _validate_num_cores(num_cores=num_cores)
+    num_workers, num_workers_message = _validate_num_workers(num_workers=num_workers)
 
     if output_path is None:
         results_path = os.path.join(folder_path, "Results")
@@ -71,13 +71,13 @@ def _setup_batch(
 
     img_paths = _valid_images_in_folder(folder_path)
 
-    return folder_path, output_path, num_cores, num_cores_message, img_paths
+    return folder_path, output_path, num_workers, num_workers_message, img_paths
 
 def _print_batch_header(
     folder_path: str,
     img_paths: List[str],
-    num_cores: int,
-    num_cores_message: Optional[str],
+    num_workers: int,
+    num_workers_message: Optional[str],
     verbose: bool,
     json_path: Optional[str] = None,
     extra_lines: Optional[List[str]] = None):
@@ -88,7 +88,7 @@ def _print_batch_header(
     print("=" * 60)
     print(f"    > Input folder: {folder_path}")
     print(f"    > Image(s) detected: {len(img_paths)}")
-    print(num_cores_message if num_cores_message else f"    > num_cores: {num_cores}")
+    print(num_workers_message if num_workers_message else f"    > num_workers: {num_workers}")
 
     if json_path is not None:
         print(f"    > Parameters loaded from: {os.path.abspath(json_path)}\n")
@@ -104,7 +104,7 @@ def _build_session_lines(
     output_path: str,
     img_paths: List[str],
     errors: List[Dict],
-    num_cores: int,
+    num_workers: int,
     json_path: Optional[str],
     extra_session_lines: Optional[List[str]] = None,
     extra_batch_lines: Optional[List[str]] = None,) -> Tuple[List[str], str, float]:
@@ -135,7 +135,7 @@ def _build_session_lines(
     lines += [
         "", "=" * 70, "BATCH PARAMETERS", "=" * 70,
         f"config               : {json_report}",
-        f"num_cores            : {num_cores}"]
+        f"num_workers            : {num_workers}"]
 
     if extra_batch_lines:
         lines.extend(extra_batch_lines)

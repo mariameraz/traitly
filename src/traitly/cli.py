@@ -10,8 +10,8 @@ or entire folders.
 Usage
 -----
 
-    traitly fruit_internal -i PATH [-o PATH] [--json PATH] [--num_cores N]
-    traitly fruit_external -i PATH [-o PATH] [--json PATH] [--num_cores N]
+    traitly fruit_internal -i PATH [-o PATH] [--json PATH] [--num_workers N]
+    traitly fruit_external -i PATH [-o PATH] [--json PATH] [--num_workers N]
     traitly info
 
 """
@@ -70,12 +70,12 @@ def create_parser() -> argparse.ArgumentParser:
                 ("",),
                 ("  # Internal structure analysis (single image or folder)",),
                 ("  traitly fruit_internal -i tests/sample_data/",),
-                ("  traitly fruit_internal -i tests/sample_data/ -o results/ --num_cores 4",),
+                ("  traitly fruit_internal -i tests/sample_data/ -o results/ --num_workers 4",),
                 ("  traitly fruit_internal -i tests/sample_data/ --json config.json",),
                 ("",),
                 ("  # External analysis (single image or folder)",),
                 ("  traitly fruit_external -i tests/sample_data/",),
-                ("  traitly fruit_external -i tests/sample_data/ -o results/ --json config.json --num_cores 4",),
+                ("  traitly fruit_external -i tests/sample_data/ -o results/ --json config.json --num_workers 4",),
                 ("",),
                 ("  # Get traitly and system metadata",),
                 ("  traitly info",),
@@ -117,7 +117,7 @@ def create_parser() -> argparse.ArgumentParser:
             help='Path to JSON config file with analysis parameters'
         )
         subparser.add_argument(
-            '--num_cores',
+            '--num_workers',
             type=int,
             default=1,
             metavar='N',
@@ -224,7 +224,7 @@ def _run_analyzer(args: argparse.Namespace, analyzer_cls: type, name: str) -> No
     ----------
     args : argparse.Namespace
         Parsed CLI arguments containing ``input``, ``output``, ``json``,
-        ``num_cores``, ``no_morphology``, and ``no_color``.
+        ``num_workers``, ``no_morphology``, and ``no_color``.
     analyzer_cls : type
         Analyzer class to instantiate (``FruitInternalAnalyzer`` or
         ``FruitExternalAnalyzer``).
@@ -250,7 +250,7 @@ def _run_analyzer(args: argparse.Namespace, analyzer_cls: type, name: str) -> No
                 analyze_color=analyze_color,
                 json_path=json_path,
                 output_path=args.output,
-                num_cores=args.num_cores,
+                num_workers=args.num_workers,
                 verbose=True,
             )
             return

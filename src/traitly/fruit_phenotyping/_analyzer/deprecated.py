@@ -224,6 +224,6 @@ def legacy_analyze_folder(
             "analyze_morphology": analyze_morphology,
             "analyze_color": analyze_color},
         output_path=params["output_path"],
-        num_cores=params["num_cores"],
+        num_workers=params["num_cores"],
         save_images=True,
         verbose=params["verbose"])

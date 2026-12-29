@@ -1836,7 +1836,7 @@ tab_batch = ui.nav_panel(
                 style="font-size:1.4rem;color:#94a3b8;margin-top:-.4rem;",
             ),
             ui.hr(),
-            ui.input_numeric("batch_num_cores", "Number of cores", 1, min=1, step=1),
+            ui.input_numeric("batch_num_workers", "Number of cores", 1, min=1, step=1),
             ui.p(
                 "Use more cores to speed up processing on large datasets.",
                 style="font-size:1.4rem;color:#94a3b8;margin-top:-.4rem;",
@@ -3793,7 +3793,7 @@ def server(input: Inputs, output: Outputs, session: Session):
             return ui.p("Select images first.", class_="text-info")
 
         is_int = input.batch_mode() == "internal"
-        num_cores = max(1, int(input.batch_num_cores()))
+        num_workers = max(1, int(input.batch_num_workers()))
 
         tmp_root = tempfile.mkdtemp()
         img_dir = os.path.join(tmp_root, "images")
@@ -3829,7 +3829,7 @@ def server(input: Inputs, output: Outputs, session: Session):
                     analyze_color=input.run_color_batch(),
                     json_path=json_path,
                     output_path=output_path,
-                    num_cores=num_cores,
+                    num_workers=num_workers,
                     verbose=False,
                 )
                 p.set(value=1, message="Done!", detail="Building results…")

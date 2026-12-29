@@ -41,7 +41,7 @@ def test_general_batch_analyzer(tmp_path):
     batch = BatchAnalyzer(path=input_dir,
         analyzer_cls=DummyAnalyzer)
 
-    batch.run(num_cores=1, save_images=False, verbose=False)
+    batch.run(num_workers=1, save_images=False, verbose=False)
 
     results_dir = input_dir / "Results"
 
@@ -115,7 +115,7 @@ def test_custom_image_filename(tmp_path):
     cv2.imwrite(str(input_dir / "img1.png"), img)
 
     batch = BatchAnalyzer(path=input_dir, analyzer_cls=DummyPNGAnalyzer)
-    batch.run(num_cores=1, save_images=True, verbose=False)
+    batch.run(num_workers=1, save_images=True, verbose=False)
 
     results_dir = input_dir / "Results"
     output_img = results_dir / "custom_output.png"

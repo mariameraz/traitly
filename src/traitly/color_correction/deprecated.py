@@ -55,6 +55,6 @@ def legacy_analyze_folder(
             "delta_e": params["delta_e"],
         },
         output_path=params["output_path"],
-        num_cores=params["num_cores"],
+        num_workers=params["num_workers"],
         save_images=True,
         verbose=params["verbose"])
