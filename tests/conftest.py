@@ -26,7 +26,7 @@ def ignore_pin_memory_warning():
 def cranberry_valid():
     cranberry = FruitInternalAnalyzer(path=valid_img)
     cranberry.load_image(plot=False)
-    cranberry.find_label()
+    cranberry.detect_label()
     cranberry.calibration()
     cranberry.generate_fruit_mask(plot=False)
     cranberry.detect_fruits(plot=False)

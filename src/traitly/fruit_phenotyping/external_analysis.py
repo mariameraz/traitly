@@ -472,7 +472,7 @@ class FruitExternalAnalyzer(_BaseFruitAnalyzer):
         config = sanitize_external_config(config)
 
         if not has_session:
-            config.setdefault("find_label_params", {"detect_text": False})
+            config.setdefault("detect_label_params", {"detect_text": False})
             config.setdefault("calibration_params", {"skip_yolo": False})
 
         return config

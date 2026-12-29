@@ -28,7 +28,7 @@ CHANGING_COLS = [
 def _prepare(dilation_factor=None):
     c = FruitInternalAnalyzer(path=valid_img)
     c.load_image(plot=False)
-    c.find_label()
+    c.detect_label()
     c.calibration()
     c.generate_fruit_mask(plot=False)
     c.detect_fruits(plot=False, dilation_factor=dilation_factor)  # <- apply segmentation here

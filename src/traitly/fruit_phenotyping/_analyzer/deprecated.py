@@ -55,7 +55,7 @@ def legacy_setup_measurements(
         plot_size=plot_size)
 
 _COMMON_BATCH_OPTIONS = {
-    "find_label_params": (
+    "detect_label_params": (
         "skip_qr",
         "detect_text"),
     "calibration_params": (

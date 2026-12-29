@@ -293,7 +293,7 @@ class _BaseFruitAnalyzer:
                 pericarp_int_thickness=pericarp_int_thickness,
                 dilation_factor=self.workspace.dilation_factor)
 
-    def find_label(
+    def detect_label(
         self,
         detect_text=False,
         language_label=["es", "en"],
@@ -392,12 +392,12 @@ class _BaseFruitAnalyzer:
         skip_yolo=False) -> None:
         """
         .. deprecated:: 0.4.0
-            Use :meth:`find_label` and :meth:`calibration` instead.
+            Use :meth:`detect_label` and :meth:`calibration` instead.
         """
         warnings.warn(
             "°‧ 𓆝 𓆟 𓆞 ·｡ setup_measurements() is deprecated "
             "and will be removed in a future version  °‧ 𓆝 𓆟 𓆞 ·｡ . "
-            "Use find_label() and calibration() instead.",
+            "Use detect_label() and calibration() instead.",
             DeprecationWarning, stacklevel=2)
 
         legacy_setup_measurements(

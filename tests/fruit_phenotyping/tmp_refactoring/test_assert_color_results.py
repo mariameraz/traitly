@@ -23,14 +23,14 @@ def generate_color_results(case):
     if case == "external":
         analyzer = FruitExternalAnalyzer(DATA_DIR / "external" / "blue_bg" / "cranberry_blue_bg.jpg")
         analyzer.load_image(plot=False)
-        analyzer.find_label(detect_text=True, verbose=False)
+        analyzer.detect_label(detect_text=True, verbose=False)
         analyzer.calibration(verbose=False)
         analyzer.generate_fruit_mask(plot=False)
         analyzer.detect_fruits(verbose=False)
     else:
         analyzer = FruitInternalAnalyzer(DATA_DIR / "internal" / "img_test_1.jpg")
         analyzer.load_image(plot=False)
-        analyzer.find_label(detect_text=True, verbose=False)
+        analyzer.detect_label(detect_text=True, verbose=False)
         analyzer.calibration(verbose=False)
         analyzer.generate_fruit_mask(plot=False)
         analyzer.detect_fruits(verbose=False)

@@ -58,12 +58,12 @@ def run_image_pipeline(
                 raise RuntimeError(f"[load_image] {e}") from e
 
         # 2. Optional: find label
-        fl = _get_params(config, "find_label_params")
+        fl = _get_params(config, "detect_label_params")
         if fl:
             try:
-                analyzer.find_label(verbose=False, **_clean_params(fl))
+                analyzer.detect_label(verbose=False, **_clean_params(fl))
             except Exception as e:
-                raise RuntimeError(f"[find_label] {e}") from e
+                raise RuntimeError(f"[detect_label] {e}") from e
 
         # 3. Optional: calibration
         cal = _get_params(config, "calibration_params")

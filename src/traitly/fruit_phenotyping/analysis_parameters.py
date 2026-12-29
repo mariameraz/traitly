@@ -67,7 +67,7 @@ def sanitize_external_config(
 @dataclass
 class FruitAnalyzerParameters(AnalysisParameters):
     load_image_params: Dict[str, Any] = field(default_factory=dict)
-    find_label_params: Dict[str, Any] = field(default_factory=dict)
+    detect_label_params: Dict[str, Any] = field(default_factory=dict)
     calibration_params: Dict[str, Any] = field(default_factory=dict)
     detect_color_checker_params: Dict[str, Any] = field(default_factory=dict)
     generate_fruit_mask_params: Dict[str, Any] = field(default_factory=dict)
@@ -82,7 +82,7 @@ class FruitAnalyzerParameters(AnalysisParameters):
     def _get_sections(self) -> Dict[str, Any]:
         return {
             "LOAD_IMAGE": self.load_image_params,
-            "FIND_LABEL": self.find_label_params,
+            "DETECT_LABEL": self.detect_label_params,
             "CALIBRATION": self.calibration_params,
             "DETECT_COLOR_CHECKER": self.detect_color_checker_params,
             "GENERATE_FRUIT_MASK": self.generate_fruit_mask_params,
@@ -169,7 +169,7 @@ class FruitAnalyzerParameters(AnalysisParameters):
         """Record label detection parameters."""
         keys = ("detect_text", "language_label", "skip_qr", "gpu")
 
-        self.find_label_params.update({key: params[key] for key in keys})
+        self.detect_label_params.update({key: params[key] for key in keys})
 
     def record_calibration(self, params: Dict[str, Any]) -> None:
         """Record spatial calibration parameters."""

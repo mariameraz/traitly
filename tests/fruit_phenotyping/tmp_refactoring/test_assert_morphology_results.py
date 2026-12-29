@@ -62,7 +62,7 @@ def contour_results(tmp_path_factory):
     for mode in CONTOUR_MODES:
         cran = FruitInternalAnalyzer(DATA_DIR / "internal" / "img_test_1.jpg")
         cran.load_image(plot=False)
-        cran.find_label(detect_text=True, verbose=False)
+        cran.detect_label(detect_text=True, verbose=False)
         cran.calibration(verbose=False)
         cran.generate_fruit_mask(plot=False)
         cran.detect_fruits(verbose=False)
@@ -79,7 +79,7 @@ def dilation_results(tmp_path_factory):
     output_dir = tmp_path_factory.mktemp("dilation_results")
     cran = FruitInternalAnalyzer(DATA_DIR / "internal" / "img_test_1.jpg")
     cran.load_image(plot=False)
-    cran.find_label(detect_text=True, verbose=False)
+    cran.detect_label(detect_text=True, verbose=False)
     cran.calibration(verbose=False)
     cran.generate_fruit_mask(plot=False)
     cran.detect_fruits(verbose=False)
