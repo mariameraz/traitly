@@ -2,6 +2,7 @@
 #
 import copy
 import os
+import warnings
 
 from datetime import datetime
 from collections import defaultdict
@@ -143,12 +144,33 @@ class BatchAnalyzer:
             save_images=save_images)
 
         if verbose:
-            print("\nFinished batch analysis")
+            total_images = len(img_paths)
+            failed_images = len(self.errors)
+            successful_images = total_images - failed_images
+
+            if failed_images == total_images:
+                print("\n( ദ്ദി ༎ຶ‿༎ຶ ) Task failed successfully " + "=" * 34)
+            else:
+                print("\n( ദ്ദി ˙ᗜ˙ ) Finished " + "=" * 39)
+
+            print("    > Image(s) processed:")
+            print(f"        - Successfully: {successful_images}/{total_images} img(s)")
+            print(f"        - Errors: {failed_images}/{total_images} img(s)")
+
             for key, count in self.counts.items():
-                print(f"    > Total {key}: {count}")
-            print(f"    > Images failed: {len(self.errors)}")
-            print(f"    > Annotated images saved: {self.saved_images}")
+                print(f"        - Total {key}: {count}")
+
+            print("    > Files saved:")
+            print(f"        - {self.saved_images} processed image(s)")
+
+            for name in self.tables:
+                print(f"        - {name}.csv")
+
+            print("        - session_report.txt")
             print(f"    > Results folder: {self.output_path}")
+
+            if self.errors:
+                print("    > For more details, check the error report.")
 
 
     def _collect_results(
@@ -175,6 +197,8 @@ class BatchAnalyzer:
             analysis_options=analysis_options,
             save_images=save_images,
             num_workers=num_workers)
+
+        warning_emitted = False
 
         for filename, elapsed, result in tqdm(
             iterator,
@@ -223,6 +247,21 @@ class BatchAnalyzer:
                 "time_s": round(elapsed, 2),
                 "status": status,
                 **result.counts})
+
+            processed_images = len(self.per_image_times)
+            failed_images = len(self.errors)
+            failure_rate = failed_images / processed_images
+
+            # When 20 or more images are being processed, if 50% of them have failed, warn user about it
+            if (not warning_emitted and processed_images >= 20 and failure_rate >= 0.50):
+                warnings.warn(
+                    f"{failed_images}/{processed_images} images processed so far "
+                    f"have failed ({failure_rate:.1%}). "
+                    "Consider reviewing your analysis configuration. "
+                    "Batch analysis will continue.",
+                    RuntimeWarning)
+
+                warning_emitted = True
 
         self.tables = {
             name: pd.concat(frames, ignore_index=True)
