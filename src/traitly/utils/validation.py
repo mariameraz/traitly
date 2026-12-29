@@ -3,7 +3,6 @@
 from typing import Optional
 import os
 from pathlib import Path
-import multiprocessing as mp
 
 import numpy as np
 
