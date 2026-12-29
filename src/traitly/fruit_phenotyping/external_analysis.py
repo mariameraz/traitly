@@ -37,6 +37,7 @@ class FruitExternalAnalyzer(_BaseFruitAnalyzer):
         Path to an image file or a folder containing images.
     """
     _parameters_cls = ExternalFruitAnalyzerParameters
+    _include_internal_steps = False
 
     def __init__(self, path: str):
         super().__init__(path)

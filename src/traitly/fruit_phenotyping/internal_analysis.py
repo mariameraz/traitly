@@ -40,6 +40,8 @@ class FruitInternalAnalyzer(_BaseFruitAnalyzer):
         :exc:`FileNotFoundError` if the path does not exist.
     """
 
+    _include_internal_steps = True
+
     def __init__(self, path: str) -> None:
         """
         Initialize the analyzer and validate the image path.

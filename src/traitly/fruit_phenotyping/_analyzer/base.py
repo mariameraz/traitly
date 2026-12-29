@@ -20,6 +20,7 @@ from .references import resolve_label, resolve_scale, resolve_color_checker
 from .workspace import AnalysisWorkspace
 from .deprecated import legacy_setup_measurements
 from .interactive import edit_workspace_mask
+from .pipeline import run_image_pipeline
 from ..analysis_parameters import FruitAnalyzerParameters
 from ..segmentation.mask import find_fruits, generate_scatter_plot
 from ..visualization.detections import plot_detections
@@ -456,7 +457,7 @@ class _BaseFruitAnalyzer:
         config=None,
         annotate: bool = True,
         analyze_morphology: bool = True,
-        analyze_color: bool = True,) -> ImageAnalysisResult:
+        analyze_color: bool = True) -> ImageAnalysisResult:
         """Adapt fruit analysis results to the general batch interface."""
 
         if not analyze_morphology and not analyze_color:
@@ -469,8 +470,10 @@ class _BaseFruitAnalyzer:
         self._record_analysis_parameters_saved = False
 
         try:
-            (df_morph, df_color, error, n_fruits, annotated_img) = self.process_single_file(
+            (df_morph, df_color, error, n_fruits, annotated_img) = run_image_pipeline(
+                analyzer=self,
                 config=config,
+                include_internal_steps=self._include_internal_steps,
                 analyze_morphology=analyze_morphology,
                 analyze_color=analyze_color,
                 save_image=False)
